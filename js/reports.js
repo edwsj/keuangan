@@ -3,8 +3,8 @@ import { all, scalar } from './db.js';
 import { periodRange, summary, iso, listAccounts, getAccount, listTransactions } from './repo.js';
 import { parseISO, fmtPeriod } from './ui.js';
 
-const shortMonth = new Intl.DateTimeFormat('en-GB', { month: 'short' });
-const shortDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+const shortMonth = new Intl.DateTimeFormat('id-ID', { month: 'short' });
+const shortDay = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' });
 
 /** Last n periods, oldest first, each with a short axis label. */
 export function lastPeriods(n) {
@@ -22,13 +22,13 @@ export function lastPeriods(n) {
 
 /** Named date ranges for snapshot reports. */
 export const RANGES = [
-  ['p0', 'This period'],
-  ['p-1', 'Last period'],
-  ['n3', 'Last 3 periods'],
-  ['n6', 'Last 6 periods'],
-  ['n12', 'Last 12 periods'],
-  ['y0', 'This year'],
-  ['y-1', 'Last year'],
+  ['p0', 'Periode ini'],
+  ['p-1', 'Periode lalu'],
+  ['n3', '3 periode terakhir'],
+  ['n6', '6 periode terakhir'],
+  ['n12', '12 periode terakhir'],
+  ['y0', 'Tahun ini'],
+  ['y-1', 'Tahun lalu'],
 ];
 export function resolveRange(key) {
   const now = new Date();
@@ -81,10 +81,10 @@ export function categoryBreakdown(start, end, parentId = null) {
   if (!parentId) {
     const fees = scalar("SELECT COALESCE(SUM(fee),0) FROM transactions WHERE type='transfer' AND date >= ? AND date < ?", [start, end]);
     const feesPrev = scalar("SELECT COALESCE(SUM(fee),0) FROM transactions WHERE type='transfer' AND date >= ? AND date < ?", [prev.start, prev.end]);
-    if (fees) rows.push({ id: 0, name: 'Transfer fees', icon: '🔁', total: fees, prev: feesPrev });
+    if (fees) rows.push({ id: 0, name: 'Biaya transfer', icon: '🔁', total: fees, prev: feesPrev });
   }
   // A parent with spending booked directly on it shows as "(General)" in the drill-down.
-  if (parentId) rows.forEach((r) => { if (r.id === parentId) r.name = `${r.name} (general)`; });
+  if (parentId) rows.forEach((r) => { if (r.id === parentId) r.name = `${r.name} (umum)`; });
   const sum = rows.reduce((a, r) => a + r.total, 0);
   return { rows: rows.sort((a, b) => b.total - a.total).map((r) => ({ ...r, share: sum ? r.total / sum : 0 })), total: sum };
 }

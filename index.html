@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#257de0">
-  <meta name="description" content="Personal finance tracker — fully offline, data stays on your device.">
+  <meta name="description" content="Pencatat keuangan pribadi — sepenuhnya offline, data tetap di perangkat Anda.">
   <title>Keuangan</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
@@ -18,15 +18,15 @@
   </header>
 
   <main id="view" aria-live="polite">
-    <div class="loading">Loading…</div>
+    <div class="loading">Memuat…</div>
   </main>
 
-  <nav class="bottomnav" aria-label="Main">
-    <a href="#/home" data-tab="home"><span>🏠</span>Home</a>
-    <a href="#/transactions" data-tab="transactions"><span>📋</span>History</a>
-    <button id="fab" class="fab" aria-label="Add transaction">＋</button>
-    <a href="#/reports" data-tab="reports"><span>📊</span>Reports</a>
-    <a href="#/more" data-tab="more"><span>⚙️</span>More</a>
+  <nav class="bottomnav" aria-label="Navigasi utama">
+    <a href="#/home" data-tab="home"><span>🏠</span>Beranda</a>
+    <a href="#/transactions" data-tab="transactions"><span>📋</span>Riwayat</a>
+    <button id="fab" class="fab" aria-label="Tambah transaksi">＋</button>
+    <a href="#/reports" data-tab="reports"><span>📊</span>Laporan</a>
+    <a href="#/more" data-tab="more"><span>⚙️</span>Lainnya</a>
   </nav>
 
   <div id="sheet" class="sheet" hidden></div>
@@ -34,7 +34,7 @@
   <div id="dialog" class="dialog" hidden></div>
   <div id="toast" class="toast" role="status"></div>
   <div id="update-bar" class="update-bar" hidden>
-    A new version is ready. <button class="btn small primary" id="update-reload">Reload</button>
+    Versi baru tersedia. <button class="btn small primary" id="update-reload">Muat ulang</button>
   </div>
 
   <script src="js/vendor/sql-wasm-browser.js"></script>

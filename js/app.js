@@ -50,9 +50,9 @@ export function render() {
     out = fn(params, query);
   } catch (e) {
     console.error(e);
-    out = { title: 'Error', html: `<div class="empty">Something went wrong.<br><span class="small">${esc(e.message)}</span></div>` };
+    out = { title: 'Kesalahan', html: `<div class="empty">Terjadi kesalahan.<br><span class="small">${esc(e.message)}</span></div>` };
   }
-  $('#page-title').innerHTML = (out.back ? `<a class="back" href="${out.back}" aria-label="Back">‹</a>` : '') + esc(out.title);
+  $('#page-title').innerHTML = (out.back ? `<a class="back" href="${out.back}" aria-label="Kembali">‹</a>` : '') + esc(out.title);
   $('#topbar-actions').innerHTML = out.actions || '';
   const viewEl = $('#view');
   viewEl.innerHTML = out.html;
@@ -97,7 +97,7 @@ function registerSW() {
 async function postRecurring() {
   try {
     const n = await runAutoPost();
-    if (n) toast(`${n} recurring transaction${n > 1 ? 's' : ''} recorded`, 'ok');
+    if (n) toast(`${n} transaksi rutin dicatat`, 'ok');
     return n;
   } catch (e) {
     console.error(e);
@@ -110,7 +110,7 @@ async function start() {
     await openDatabase();
   } catch (e) {
     console.error(e);
-    $('#view').innerHTML = `<div class="empty"><div class="big">⚠️</div>Could not open the database.<br><span class="small">${esc(e.message)}</span></div>`;
+    $('#view').innerHTML = `<div class="empty"><div class="big">⚠️</div>Database tidak bisa dibuka.<br><span class="small">${esc(e.message)}</span></div>`;
     return;
   }
   // Ask the browser not to evict our data when storage is low.

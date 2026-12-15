@@ -41,8 +41,8 @@ export function goalEntries(goalId) {
 }
 
 export function saveGoal(g) {
-  if (!g.name) throw new Error('Name is required.');
-  if (!(g.target > 0)) throw new Error('Target amount must be more than 0.');
+  if (!g.name) throw new Error('Nama wajib diisi.');
+  if (!(g.target > 0)) throw new Error('Jumlah target harus lebih dari 0.');
   return write(({ run, lastId }) => {
     const vals = [g.name, g.icon, g.color, g.target, g.target_date || null, g.account_id || null, g.archived ? 1 : 0];
     if (g.id) {
@@ -62,8 +62,8 @@ export function deleteGoal(id) {
 }
 /** Add (positive) or withdraw (negative) money for a manually tracked goal. */
 export function addGoalEntry(goalId, amount, date, note = '') {
-  if (!amount) throw new Error('Amount is required.');
-  if (!date) throw new Error('Date is required.');
+  if (!amount) throw new Error('Jumlah wajib diisi.');
+  if (!date) throw new Error('Tanggal wajib diisi.');
   return write(({ run }) => run('INSERT INTO goal_entries (goal_id, date, amount, note) VALUES (?,?,?,?)', [goalId, date, amount, note]));
 }
 export function deleteGoalEntry(id) {

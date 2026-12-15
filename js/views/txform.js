@@ -2,14 +2,14 @@
 import { $, $$, esc, openSheet, closeSheet, bindAmount, readAmount, amountValue, attempt, confirmDialog, money } from '../ui.js';
 import { listAccounts, categoryTree, getTransaction, saveTransaction, deleteTransaction, todayISO } from '../repo.js';
 import { getMeta, setMeta } from '../db.js';
-import { changed } from './common.js';
+import { changed, TYPE_LABELS } from './common.js';
 
 export function accountOptions(accounts, selected) {
   return accounts.map((a) => `<option value="${a.id}" ${a.id === selected ? 'selected' : ''}>${esc(a.icon)} ${esc(a.name)} (${money(a.balance)})</option>`).join('');
 }
 export function categoryOptions(kind, selected) {
   const tree = categoryTree(kind);
-  return '<option value="">Choose category…</option>' + tree.map((p) => `
+  return '<option value="">Pilih kategori…</option>' + tree.map((p) => `
     <optgroup label="${esc(p.icon)} ${esc(p.name)}">
       <option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(p.name)}</option>
       ${p.children.map((c) => `<option value="${c.id}" ${c.id === selected ? 'selected' : ''}>  ${esc(c.name)}</option>`).join('')}
@@ -32,7 +32,7 @@ export function openTxForm({ id, type, accountId } = {}) {
     }
   }
   if (!accounts.length) {
-    openSheet('No accounts', `<p>Create an account first.</p><a class="btn primary block" href="#/accounts">Go to Accounts</a>`);
+    openSheet('Belum ada akun', `<p>Buat akun terlebih dahulu.</p><a class="btn primary block" href="#/accounts">Buka Akun</a>`);
     $('#sheet a').addEventListener('click', () => closeSheet());
     return;
   }
@@ -51,46 +51,46 @@ export function openTxForm({ id, type, accountId } = {}) {
       ${isAdj ? '' : `
       <div class="seg" role="radiogroup">
         ${['expense', 'income', 'transfer'].map((k) => `
-          <label><input type="radio" name="type" value="${k}" ${state.type === k ? 'checked' : ''}><span>${k[0].toUpperCase() + k.slice(1)}</span></label>`).join('')}
+          <label><input type="radio" name="type" value="${k}" ${state.type === k ? 'checked' : ''}><span>${TYPE_LABELS[k]}</span></label>`).join('')}
       </div>`}
       <div class="field">
-        <label for="f-amount">Amount (Rp)${isAdj ? ' — negative to reduce' : ''}</label>
+        <label for="f-amount">Jumlah (Rp)${isAdj ? ' — negatif untuk mengurangi' : ''}</label>
         <input id="f-amount" class="input amount num" inputmode="${isAdj ? 'text' : 'numeric'}" placeholder="0" value="${amountValue(t ? t.amount : 0)}" required>
       </div>
       <div class="field">
-        <label for="f-account" id="lbl-account">Account</label>
+        <label for="f-account" id="lbl-account">Akun</label>
         <select id="f-account" class="input">${accountOptions(accounts, state.account_id)}</select>
       </div>
       <div class="field" data-for="transfer">
-        <label for="f-to">To account</label>
+        <label for="f-to">Ke akun</label>
         <select id="f-to" class="input">${accountOptions(accounts, state.to_account_id)}</select>
       </div>
       <div class="field" data-for="transfer">
-        <label for="f-fee">Transfer fee (optional)</label>
+        <label for="f-fee">Biaya transfer (opsional)</label>
         <input id="f-fee" class="input num" inputmode="numeric" placeholder="0" value="${amountValue(t ? t.fee : 0)}">
-        <div class="hint">Charged to the source account and counted as an expense.</div>
+        <div class="hint">Dibebankan ke akun asal dan dihitung sebagai pengeluaran.</div>
       </div>
       <div class="field" data-for="income expense">
-        <label for="f-cat">Category</label>
+        <label for="f-cat">Kategori</label>
         <select id="f-cat" class="input"></select>
       </div>
       <div class="two">
         <div class="field">
-          <label for="f-date">Date</label>
+          <label for="f-date">Tanggal</label>
           <input id="f-date" type="date" class="input" value="${t ? t.date : todayISO()}" required>
         </div>
         <div class="field">
-          <label for="f-note">Note</label>
-          <input id="f-note" class="input" maxlength="200" placeholder="Optional" value="${esc(t ? t.note : '')}">
+          <label for="f-note">Catatan</label>
+          <input id="f-note" class="input" maxlength="200" placeholder="Opsional" value="${esc(t ? t.note : '')}">
         </div>
       </div>
       <div class="btn-row">
-        ${t ? '<button type="button" class="btn danger" id="f-del">Delete</button>' : ''}
-        <button type="submit" class="btn primary">${t ? 'Save' : 'Add'}</button>
+        ${t ? '<button type="button" class="btn danger" id="f-del">Hapus</button>' : ''}
+        <button type="submit" class="btn primary">${t ? 'Simpan' : 'Tambah'}</button>
       </div>
     </form>`;
 
-  const title = t ? (isAdj ? 'Edit adjustment' : 'Edit transaction') : 'New transaction';
+  const title = t ? (isAdj ? 'Ubah penyesuaian' : 'Ubah transaksi') : 'Transaksi baru';
   openSheet(title, html, {
     onMount(panel) {
       const form = $('#txf', panel);
@@ -102,7 +102,7 @@ export function openTxForm({ id, type, accountId } = {}) {
 
       const sync = () => {
         $$('[data-for]', panel).forEach((el) => el.classList.toggle('hidden', !el.dataset.for.split(' ').includes(state.type)));
-        $('#lbl-account', panel).textContent = state.type === 'transfer' ? 'From account' : 'Account';
+        $('#lbl-account', panel).textContent = state.type === 'transfer' ? 'Dari akun' : 'Akun';
         if (state.type === 'income' || state.type === 'expense') {
           // Keep the chosen category only if it belongs to this kind.
           cat.innerHTML = categoryOptions(state.type, state.category_id);
@@ -130,13 +130,13 @@ export function openTxForm({ id, type, accountId } = {}) {
         const ok = await attempt(async () => {
           await saveTransaction(data);
           if (!t) await setMeta('last_account_id', data.account_id);
-        }, t ? 'Saved' : 'Transaction added');
+        }, t ? 'Tersimpan' : 'Transaksi ditambahkan');
         if (ok) { await closeSheet(); changed(); }
       });
 
       $('#f-del', panel)?.addEventListener('click', async () => {
-        if (!(await confirmDialog('Delete this transaction?', { okText: 'Delete', danger: true }))) return;
-        if (await attempt(() => deleteTransaction(t.id), 'Deleted')) { await closeSheet(); changed(); }
+        if (!(await confirmDialog('Hapus transaksi ini?', { okText: 'Hapus', danger: true }))) return;
+        if (await attempt(() => deleteTransaction(t.id), 'Dihapus')) { await closeSheet(); changed(); }
       });
     },
   });

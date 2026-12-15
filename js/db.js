@@ -152,6 +152,8 @@ const MIGRATIONS = [
   );
   CREATE INDEX idx_goal_entries_goal ON goal_entries(goal_id);
   `,
+  // v4: Indonesian names for the untouched default categories and account
+  () => renameDefaultsSQL(),
 ];
 
 function schemaVersion(d) {
@@ -161,13 +163,14 @@ function schemaVersion(d) {
 function migrate(d) {
   let v = schemaVersion(d);
   if (v > MIGRATIONS.length) {
-    throw new Error('This data was created by a newer version of the app. Please update the app first.');
+    throw new Error('Data ini dibuat oleh versi aplikasi yang lebih baru. Perbarui aplikasi terlebih dahulu.');
   }
   const fresh = v === 0;
   while (v < MIGRATIONS.length) {
     d.exec('BEGIN');
     try {
-      d.exec(MIGRATIONS[v]);
+      const m = MIGRATIONS[v];
+      d.exec(typeof m === 'function' ? m() : m);
       v++;
       d.exec(`PRAGMA user_version = ${v}`);
       d.exec('COMMIT');
@@ -180,44 +183,64 @@ function migrate(d) {
 }
 
 // ---------- Default data ----------
+// Default names, [English (pre-1.3), Indonesian]. The v4 migration renames
+// rows that still carry the English name; fresh databases get Indonesian.
+const N = (en, id) => ({ en, id });
 const DEFAULT_EXPENSE = [
-  ['Food & Drink', '🍽️', '#e8590c', ['Groceries', 'Restaurants', 'Coffee & Snacks']],
-  ['Transportation', '🚗', '#1c7ed6', ['Fuel', 'Parking & Toll', 'Public Transport', 'Ride-hailing', 'Vehicle Service']],
-  ['Housing', '🏠', '#7048e8', ['Rent / Mortgage', 'Electricity', 'Water', 'Internet', 'Home Maintenance']],
-  ['Bills & Subscriptions', '🧾', '#0c8599', ['Phone & Data', 'Streaming', 'Insurance']],
-  ['Shopping', '🛍️', '#d6336c', ['Clothing', 'Electronics', 'Household Items']],
-  ['Health', '💊', '#2f9e44', ['Doctor', 'Medicine', 'Fitness']],
-  ['Education', '📚', '#5c940d', ['Tuition', 'Books & Courses']],
-  ['Entertainment', '🎬', '#ae3ec9', ['Movies & Events', 'Hobbies', 'Travel']],
-  ['Family & Social', '🎁', '#f08c00', ['Gifts', 'Donation & Zakat', 'Family Support']],
-  ['Personal Care', '💇', '#e64980', []],
-  ['Fees & Charges', '🏦', '#868e96', ['Bank Fees', 'Admin Fees', 'Taxes']],
-  ['Other Expense', '📦', '#495057', []],
+  [N('Food & Drink', 'Makan & Minum'), '🍽️', '#e8590c', [N('Groceries', 'Belanja Dapur'), N('Restaurants', 'Restoran'), N('Coffee & Snacks', 'Kopi & Camilan')]],
+  [N('Transportation', 'Transportasi'), '🚗', '#1c7ed6', [N('Fuel', 'Bensin'), N('Parking & Toll', 'Parkir & Tol'), N('Public Transport', 'Transportasi Umum'), N('Ride-hailing', 'Ojek / Taksi Online'), N('Vehicle Service', 'Servis Kendaraan')]],
+  [N('Housing', 'Tempat Tinggal'), '🏠', '#7048e8', [N('Rent / Mortgage', 'Sewa / KPR'), N('Electricity', 'Listrik'), N('Water', 'Air'), N('Internet', 'Internet'), N('Home Maintenance', 'Perawatan Rumah')]],
+  [N('Bills & Subscriptions', 'Tagihan & Langganan'), '🧾', '#0c8599', [N('Phone & Data', 'Pulsa & Paket Data'), N('Streaming', 'Streaming'), N('Insurance', 'Asuransi')]],
+  [N('Shopping', 'Belanja'), '🛍️', '#d6336c', [N('Clothing', 'Pakaian'), N('Electronics', 'Elektronik'), N('Household Items', 'Perlengkapan Rumah')]],
+  [N('Health', 'Kesehatan'), '💊', '#2f9e44', [N('Doctor', 'Dokter'), N('Medicine', 'Obat'), N('Fitness', 'Olahraga')]],
+  [N('Education', 'Pendidikan'), '📚', '#5c940d', [N('Tuition', 'Biaya Sekolah'), N('Books & Courses', 'Buku & Kursus')]],
+  [N('Entertainment', 'Hiburan'), '🎬', '#ae3ec9', [N('Movies & Events', 'Film & Acara'), N('Hobbies', 'Hobi'), N('Travel', 'Liburan')]],
+  [N('Family & Social', 'Keluarga & Sosial'), '🎁', '#f08c00', [N('Gifts', 'Hadiah'), N('Donation & Zakat', 'Donasi & Zakat'), N('Family Support', 'Bantuan Keluarga')]],
+  [N('Personal Care', 'Perawatan Diri'), '💇', '#e64980', []],
+  [N('Fees & Charges', 'Biaya & Potongan'), '🏦', '#868e96', [N('Bank Fees', 'Biaya Bank'), N('Admin Fees', 'Biaya Admin'), N('Taxes', 'Pajak')]],
+  [N('Other Expense', 'Pengeluaran Lain'), '📦', '#495057', []],
 ];
 const DEFAULT_INCOME = [
-  ['Salary', '💼', '#2f9e44', []],
-  ['Bonus', '🎉', '#37b24d', []],
-  ['Business', '🏪', '#1971c2', []],
-  ['Investment Returns', '📈', '#0ca678', []],
-  ['Gifts Received', '🎁', '#f08c00', []],
-  ['Refunds', '↩️', '#4263eb', []],
-  ['Other Income', '💰', '#495057', []],
+  [N('Salary', 'Gaji'), '💼', '#2f9e44', []],
+  [N('Bonus', 'Bonus'), '🎉', '#37b24d', []],
+  [N('Business', 'Usaha'), '🏪', '#1971c2', []],
+  [N('Investment Returns', 'Hasil Investasi'), '📈', '#0ca678', []],
+  [N('Gifts Received', 'Hadiah Diterima'), '🎁', '#f08c00', []],
+  [N('Refunds', 'Pengembalian Dana'), '↩️', '#4263eb', []],
+  [N('Other Income', 'Pemasukan Lain'), '💰', '#495057', []],
 ];
+
+function renameDefaultsSQL() {
+  const q = (t) => "'" + t.replace(/'/g, "''") + "'";
+  const out = [];
+  for (const [list, kind] of [[DEFAULT_EXPENSE, 'expense'], [DEFAULT_INCOME, 'income']]) {
+    for (const [p, , , subs] of list) {
+      if (p.en !== p.id) out.push(`UPDATE categories SET name = ${q(p.id)} WHERE kind = '${kind}' AND parent_id IS NULL AND name = ${q(p.en)};`);
+      for (const c of subs) {
+        if (c.en === c.id) continue;
+        out.push(`UPDATE categories SET name = ${q(c.id)} WHERE kind = '${kind}' AND name = ${q(c.en)}
+          AND parent_id IN (SELECT id FROM categories WHERE parent_id IS NULL AND name IN (${q(p.en)}, ${q(p.id)}));`);
+      }
+    }
+  }
+  out.push("UPDATE accounts SET name = 'Tunai' WHERE name = 'Cash' AND type = 'cash';");
+  return out.join('\n');
+}
 
 function seed(d) {
   d.exec('BEGIN');
   const ins = d.prepare('INSERT INTO categories (name, kind, parent_id, color, icon, sort_order) VALUES (?,?,?,?,?,?)');
   const add = (list, kind) => {
     list.forEach(([name, icon, color, subs], i) => {
-      ins.run([name, kind, null, color, icon, i]);
+      ins.run([name.id, kind, null, color, icon, i]);
       const pid = d.exec('SELECT last_insert_rowid()')[0].values[0][0];
-      subs.forEach((s, j) => ins.run([s, kind, pid, color, icon, j]));
+      subs.forEach((s, j) => ins.run([s.id, kind, pid, color, icon, j]));
     });
   };
   add(DEFAULT_EXPENSE, 'expense');
   add(DEFAULT_INCOME, 'income');
   ins.free();
-  d.run("INSERT INTO accounts (name, type, color, icon) VALUES ('Cash', 'cash', '#2f9e44', '💵')");
+  d.run("INSERT INTO accounts (name, type, color, icon) VALUES ('Tunai', 'cash', '#2f9e44', '💵')");
   d.run('INSERT INTO meta (key, value) VALUES (?, ?)', ['app_id', APP_ID]);
   d.run('INSERT INTO meta (key, value) VALUES (?, ?)', ['created_at', new Date().toISOString()]);
   d.exec('COMMIT');
@@ -303,7 +326,7 @@ export function exportBytes() {
 export async function importBytes(bytes) {
   const u8 = new Uint8Array(bytes);
   const header = new TextDecoder().decode(u8.slice(0, 15));
-  if (header !== 'SQLite format 3') throw new Error('This file is not a SQLite backup.');
+  if (header !== 'SQLite format 3') throw new Error('File ini bukan file cadangan SQLite.');
   let candidate;
   try {
     candidate = new SQL.Database(u8);
@@ -311,12 +334,12 @@ export async function importBytes(bytes) {
     if (!appId.length || appId[0].values[0][0] !== APP_ID) throw new Error();
   } catch {
     candidate && candidate.close();
-    throw new Error('This file is not a backup from this app.');
+    throw new Error('File ini bukan cadangan dari aplikasi ini.');
   }
   try {
     candidate.exec('PRAGMA foreign_keys = ON');
     const ok = candidate.exec('PRAGMA integrity_check')[0].values[0][0];
-    if (ok !== 'ok') throw new Error('The backup file is damaged.');
+    if (ok !== 'ok') throw new Error('File cadangan rusak.');
     migrate(candidate); // upgrade older backups; throws on newer ones
   } catch (e) {
     candidate.close();

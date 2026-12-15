@@ -2,12 +2,12 @@
 import { all, get, scalar, write, getMeta } from './db.js';
 
 export const ACCOUNT_TYPES = {
-  cash: { label: 'Cash', icon: '💵' },
+  cash: { label: 'Tunai', icon: '💵' },
   bank: { label: 'Bank', icon: '🏦' },
-  ewallet: { label: 'E-Wallet', icon: '📱' },
-  credit: { label: 'Credit Card', icon: '💳' },
-  investment: { label: 'Investment', icon: '📈' },
-  other: { label: 'Other', icon: '👛' },
+  ewallet: { label: 'Dompet Digital', icon: '📱' },
+  credit: { label: 'Kartu Kredit', icon: '💳' },
+  investment: { label: 'Investasi', icon: '📈' },
+  other: { label: 'Lainnya', icon: '👛' },
 };
 
 // ---------- Dates & periods ----------
@@ -92,17 +92,17 @@ export function saveAccount(a) {
 }
 export function deleteAccount(id) {
   const used = scalar('SELECT COUNT(*) FROM transactions WHERE account_id = ? OR to_account_id = ?', [id, id]);
-  if (used) throw new Error('This account has transactions. Archive it instead.');
+  if (used) throw new Error('Akun ini memiliki transaksi. Arsipkan saja.');
   if (scalar('SELECT COUNT(*) FROM recurring WHERE account_id = ? OR to_account_id = ?', [id, id])) {
-    throw new Error('This account is used by a recurring transaction. Delete that first.');
+    throw new Error('Akun ini dipakai transaksi rutin. Hapus transaksi rutinnya dulu.');
   }
   if (scalar('SELECT COUNT(*) FROM goals WHERE account_id = ?', [id])) {
-    throw new Error('This account is linked to a savings goal. Unlink it first.');
+    throw new Error('Akun ini terhubung ke target tabungan. Lepaskan dulu tautannya.');
   }
   return write(({ run }) => run('DELETE FROM accounts WHERE id = ?', [id]));
 }
 /** Record an adjustment so the account balance equals `actual`. */
-export function adjustBalance(accountId, actual, note = 'Balance adjustment') {
+export function adjustBalance(accountId, actual, note = 'Penyesuaian saldo') {
   const acc = getAccount(accountId);
   const diff = actual - acc.balance;
   if (diff === 0) return Promise.resolve(null);
@@ -157,9 +157,9 @@ export function deleteCategory(id) {
     'SELECT COUNT(*) FROM transactions WHERE category_id = ? OR category_id IN (SELECT id FROM categories WHERE parent_id = ?)',
     [id, id]
   );
-  if (used) throw new Error('This category is used by transactions. Archive it instead.');
+  if (used) throw new Error('Kategori ini dipakai transaksi. Arsipkan saja.');
   if (scalar('SELECT COUNT(*) FROM recurring WHERE category_id = ? OR category_id IN (SELECT id FROM categories WHERE parent_id = ?)', [id, id])) {
-    throw new Error('This category is used by a recurring transaction. Change that first.');
+    throw new Error('Kategori ini dipakai transaksi rutin. Ubah transaksi rutinnya dulu.');
   }
   return write(({ run }) => {
     run('DELETE FROM budgets WHERE category_id = ?', [id]);
@@ -225,19 +225,19 @@ export function saveTransaction(t) {
   });
 }
 function validateTx(t) {
-  if (!t.date) throw new Error('Date is required.');
-  if (!t.account_id) throw new Error('Choose an account.');
+  if (!t.date) throw new Error('Tanggal wajib diisi.');
+  if (!t.account_id) throw new Error('Pilih akun.');
   if (t.type === 'adjustment') {
-    if (!t.amount) throw new Error('Amount is required.');
+    if (!t.amount) throw new Error('Jumlah wajib diisi.');
     return;
   }
-  if (!(t.amount > 0)) throw new Error('Amount must be more than 0.');
+  if (!(t.amount > 0)) throw new Error('Jumlah harus lebih dari 0.');
   if (t.type === 'transfer') {
-    if (!t.to_account_id) throw new Error('Choose the destination account.');
-    if (t.to_account_id === t.account_id) throw new Error('Source and destination must be different.');
-    if (t.fee < 0) throw new Error('Fee cannot be negative.');
+    if (!t.to_account_id) throw new Error('Pilih akun tujuan.');
+    if (t.to_account_id === t.account_id) throw new Error('Akun asal dan tujuan harus berbeda.');
+    if (t.fee < 0) throw new Error('Biaya tidak boleh negatif.');
   } else if (!t.category_id) {
-    throw new Error('Choose a category.');
+    throw new Error('Pilih kategori.');
   }
 }
 export function deleteTransaction(id) {
@@ -271,7 +271,7 @@ export function expenseByCategory(start, end) {
     [start, end]
   );
   const fees = scalar("SELECT COALESCE(SUM(fee), 0) FROM transactions WHERE type = 'transfer' AND date >= ? AND date < ?", [start, end]);
-  if (fees) rows.push({ id: 0, name: 'Transfer fees', icon: '🔁', color: '#868e96', total: fees });
+  if (fees) rows.push({ id: 0, name: 'Biaya transfer', icon: '🔁', color: '#868e96', total: fees });
   return rows.sort((a, b) => b.total - a.total);
 }
 export function transactionCount() {

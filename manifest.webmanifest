@@ -1,7 +1,7 @@
 {
-  "name": "Keuangan – Personal Finance",
+  "name": "Keuangan – Catatan Keuangan Pribadi",
   "short_name": "Keuangan",
-  "description": "Personal finance tracker. Fully offline; your data stays on your device.",
+  "description": "Pencatat keuangan pribadi. Sepenuhnya offline; data tetap di perangkat Anda.",
   "id": "./",
   "start_url": "./#/home",
   "scope": "./",

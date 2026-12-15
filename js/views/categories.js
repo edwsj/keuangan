@@ -10,20 +10,20 @@ export function render() {
     <button class="row ${sub ? 'sub' : ''} ${c.archived ? 'archived' : ''}" data-cat="${c.id}">
       ${sub ? '' : `<div class="ic" style="--c:${esc(c.color)}">${esc(c.icon)}</div>`}
       <div class="main"><div class="t">${esc(c.name)}</div>
-        <div class="s">${c.archived ? 'Archived · ' : ''}${c.tx_count} transaction${c.tx_count === 1 ? '' : 's'}</div></div>
+        <div class="s">${c.archived ? 'Diarsipkan · ' : ''}${c.tx_count} transaksi</div></div>
       ${sub ? '' : `<span class="btn small" data-addsub="${c.id}">＋ Sub</span>`}
     </button>`;
   return {
-    title: 'Categories',
+    title: 'Kategori',
     back: '#/more',
-    actions: '<button class="btn small primary" id="cat-add">＋ Add</button>',
+    actions: '<button class="btn small primary" id="cat-add">＋ Tambah</button>',
     html: `
       <div class="seg">
-        <label><input type="radio" name="kind" value="expense" ${kind === 'expense' ? 'checked' : ''}><span>Expense</span></label>
-        <label><input type="radio" name="kind" value="income" ${kind === 'income' ? 'checked' : ''}><span>Income</span></label>
+        <label><input type="radio" name="kind" value="expense" ${kind === 'expense' ? 'checked' : ''}><span>Pengeluaran</span></label>
+        <label><input type="radio" name="kind" value="income" ${kind === 'income' ? 'checked' : ''}><span>Pemasukan</span></label>
       </div>
       ${tree.map((p) => `<div class="list">${row(p, false)}${p.children.map((c) => row(c, true)).join('')}</div>`).join('')}
-      ${tree.length ? '' : '<div class="empty">No categories.</div>'}`,
+      ${tree.length ? '' : '<div class="empty">Belum ada kategori.</div>'}`,
     mount(root) {
       root.querySelectorAll('input[name=kind]').forEach((r) => (r.onchange = () => { kind = r.value; changed(); }));
       $('#cat-add').onclick = () => openCategoryForm({ kind });
@@ -41,18 +41,18 @@ function openCategoryForm(c) {
   const editing = !!c.id;
   const parent = c.parent_id ? getCategory(c.parent_id) : null;
   const v = { name: '', icon: parent?.icon || '🏷️', color: parent?.color || '#257de0', archived: 0, ...c };
-  const title = editing ? 'Edit category' : parent ? `New sub-category of ${parent.name}` : `New ${v.kind} category`;
+  const title = editing ? 'Ubah kategori' : parent ? `Subkategori baru untuk ${parent.name}` : `Kategori ${v.kind === 'income' ? 'pemasukan' : 'pengeluaran'} baru`;
   openSheet(title, `
     <form id="catf" autocomplete="off">
-      <div class="field"><label for="c-name">Name</label>
+      <div class="field"><label for="c-name">Nama</label>
         <input id="c-name" class="input" required maxlength="40" value="${esc(v.name)}"></div>
       ${parent ? '' : `
-        <div class="field"><span class="lbl">Icon</span>${iconPicker('c-icon', v.icon)}</div>
-        <div class="field"><span class="lbl">Color</span>${colorPicker('c-color', v.color)}</div>`}
-      ${editing ? `<label class="check"><input type="checkbox" id="c-arch" ${v.archived ? 'checked' : ''}> Archived (hidden when adding transactions)</label>` : ''}
+        <div class="field"><span class="lbl">Ikon</span>${iconPicker('c-icon', v.icon)}</div>
+        <div class="field"><span class="lbl">Warna</span>${colorPicker('c-color', v.color)}</div>`}
+      ${editing ? `<label class="check"><input type="checkbox" id="c-arch" ${v.archived ? 'checked' : ''}> Diarsipkan (disembunyikan saat menambah transaksi)</label>` : ''}
       <div class="btn-row">
-        ${editing ? '<button type="button" class="btn danger" id="c-del">Delete</button>' : ''}
-        <button class="btn primary" type="submit">${editing ? 'Save' : 'Create'}</button>
+        ${editing ? '<button type="button" class="btn danger" id="c-del">Hapus</button>' : ''}
+        <button class="btn primary" type="submit">${editing ? 'Simpan' : 'Buat'}</button>
       </div>
     </form>`, {
     onMount(panel) {
@@ -66,15 +66,15 @@ function openCategoryForm(c) {
           archived: editing ? $('#c-arch', panel).checked : false,
         };
         const ok = await attempt(async () => {
-          if (!data.name) throw new Error('Name is required.');
+          if (!data.name) throw new Error('Nama wajib diisi.');
           await saveCategory(data);
-        }, 'Saved');
+        }, 'Tersimpan');
         if (ok) { await closeSheet(); changed(); }
       };
       $('#c-del', panel)?.addEventListener('click', async () => {
-        const msg = v.parent_id ? `Delete "${v.name}"?` : `Delete "${v.name}" and its sub-categories?`;
-        if (!(await confirmDialog(msg, { okText: 'Delete', danger: true }))) return;
-        if (await attempt(() => deleteCategory(v.id), 'Deleted')) { await closeSheet(); changed(); }
+        const msg = v.parent_id ? `Hapus "${v.name}"?` : `Hapus "${v.name}" beserta subkategorinya?`;
+        if (!(await confirmDialog(msg, { okText: 'Hapus', danger: true }))) return;
+        if (await attempt(() => deleteCategory(v.id), 'Dihapus')) { await closeSheet(); changed(); }
       });
     },
   });

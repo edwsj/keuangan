@@ -34,15 +34,15 @@ export function render() {
   if (prevSoFar > 0 && s.expense > 0) {
     const pct = Math.round(((s.expense - prevSoFar) / prevSoFar) * 100);
     delta = pct === 0
-      ? 'Spending is the same as this point last period.'
-      : `Spending is <b class="${pct > 0 ? 'expense' : 'income'}">${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}% ${pct > 0 ? 'more' : 'less'}</b> than this point last period.`;
+      ? 'Pengeluaran sama dengan titik yang sama periode lalu.'
+      : `Pengeluaran <b class="${pct > 0 ? 'expense' : 'income'}">${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}% ${pct > 0 ? 'lebih banyak' : 'lebih sedikit'}</b> dibanding titik yang sama periode lalu.`;
   }
 
   // Top categories; everything past TOP_N folds into "Other".
   const cats = expenseByCategory(cur.start, cur.end);
   const top = cats.slice(0, TOP_N);
   if (cats.length > TOP_N) {
-    top.push({ id: -1, name: 'Other', icon: '⋯', total: cats.slice(TOP_N).reduce((a, c) => a + c.total, 0) });
+    top.push({ id: -1, name: 'Lainnya', icon: '⋯', total: cats.slice(TOP_N).reduce((a, c) => a + c.total, 0) });
   }
   const catTotal = cats.reduce((a, c) => a + c.total, 0);
   const maxCat = Math.max(1, ...top.map((c) => c.total));
@@ -58,57 +58,57 @@ export function render() {
     html: `
       ${due !== null ? `
         <div class="banner">
-          <span>💾 ${due === Infinity ? "You haven't made a backup yet." : `Last backup was ${due} days ago.`}</span>
-          <button class="btn small primary" id="h-backup">Back up</button>
+          <span>💾 ${due === Infinity ? 'Anda belum pernah membuat cadangan.' : `Cadangan terakhir ${due} hari lalu.`}</span>
+          <button class="btn small primary" id="h-backup">Cadangkan</button>
         </div>` : ''}
 
       <div class="card hero">
-        <div class="label">Total balance <button class="eye" id="h-eye" aria-label="${hidden ? 'Show' : 'Hide'} balances">${hidden ? '👁 Show' : '🙈 Hide'}</button></div>
+        <div class="label">Total saldo <button class="eye" id="h-eye" aria-label="${hidden ? 'Tampilkan' : 'Sembunyikan'} saldo">${hidden ? '👁 Tampilkan' : '🙈 Sembunyikan'}</button></div>
         <div class="big num">${money(total, { hidden })}</div>
       </div>
 
       <div class="card">
-        <div class="card-title"><span>${esc(fmtPeriod(cur))}</span><a href="#/transactions?reset">History ›</a></div>
+        <div class="card-title"><span>${esc(fmtPeriod(cur))}</span><a href="#/transactions?reset">Riwayat ›</a></div>
         <div class="stats">
-          <div class="stat"><div class="k">Income</div><div class="v num income">${money(s.income, { hidden })}</div></div>
-          <div class="stat"><div class="k">Expense</div><div class="v num expense">${money(s.expense, { hidden })}</div></div>
-          <div class="stat full"><span class="k">Net (income − expense)</span><span class="v num">${money(s.net, { signed: true, hidden })}</span></div>
+          <div class="stat"><div class="k">Pemasukan</div><div class="v num income">${money(s.income, { hidden })}</div></div>
+          <div class="stat"><div class="k">Pengeluaran</div><div class="v num expense">${money(s.expense, { hidden })}</div></div>
+          <div class="stat full"><span class="k">Selisih (pemasukan − pengeluaran)</span><span class="v num">${money(s.net, { signed: true, hidden })}</span></div>
         </div>
-        ${s.expense ? `<div class="delta">Daily average <b class="num">${money(dailyAvg, { hidden })}</b> · on pace for <b class="num">${money(projected, { hidden })}</b> this period.</div>` : ''}
+        ${s.expense ? `<div class="delta">Rata-rata harian <b class="num">${money(dailyAvg, { hidden })}</b> · perkiraan <b class="num">${money(projected, { hidden })}</b> untuk periode ini.</div>` : ''}
         ${delta && !hidden ? `<div class="delta">${delta}</div>` : ''}
       </div>
 
       ${soon.length ? `
         <div class="card" style="padding:0">
-          <div class="card-title" style="padding:14px 16px 0"><span>Upcoming (7 days)</span><a href="#/recurring">All ›</a></div>
+          <div class="card-title" style="padding:14px 16px 0"><span>Akan datang (7 hari)</span><a href="#/recurring">Semua ›</a></div>
           <div id="h-soon">${soon.map((r) => recurringRow(r)).join('')}</div>
         </div>` : ''}
 
       ${budgets.length ? `
         <div class="card">
-          <div class="card-title"><span>Budgets</span><a href="#/budgets">All ›</a></div>
+          <div class="card-title"><span>Anggaran</span><a href="#/budgets">Semua ›</a></div>
           <div class="budgets" id="h-budgets">${budgets.slice(0, 4).map((b) => budgetRow(b, { daysLeft: daysLeftIn(cur), hidden })).join('')}</div>
         </div>` : ''}
 
       ${goals.length ? `
         <div class="card">
-          <div class="card-title"><span>Savings goals</span><a href="#/goals">All ›</a></div>
+          <div class="card-title"><span>Target tabungan</span><a href="#/goals">Semua ›</a></div>
           <div class="goals">${goals.map((g) => goalCard(g, { hidden })).join('')}</div>
         </div>` : ''}
 
       ${accounts.length ? `
-        <div class="section-label">Accounts</div>
+        <div class="section-label">Akun</div>
         <div class="hscroll">
           ${accounts.map((a) => `
             <a class="acc-card" href="#/account/${a.id}" style="--c:${esc(a.color)}">
               <div class="n">${esc(a.icon)} ${esc(a.name)}</div>
               <div class="b num ${a.balance < 0 ? 'expense' : ''}">${money(a.balance, { hidden })}</div>
             </a>`).join('')}
-          <a class="acc-card" href="#/accounts" style="--c:var(--border)"><div class="n">Manage</div><div class="b">＋ / ✏️</div></a>
+          <a class="acc-card" href="#/accounts" style="--c:var(--border)"><div class="n">Kelola</div><div class="b">＋ / ✏️</div></a>
         </div>` : ''}
 
       <div class="card">
-        <div class="card-title"><span>Top spending</span><span class="muted small">${esc(fmtPeriod(cur))}</span></div>
+        <div class="card-title"><span>Pengeluaran terbesar</span><span class="muted small">${esc(fmtPeriod(cur))}</span></div>
         ${top.length ? `
           <div class="bars" role="list">
             ${top.map((c) => {
@@ -122,14 +122,14 @@ export function render() {
                 <div class="bar-track"><div class="bar-fill" style="width:${(c.total / maxCat) * 100}%"></div></div>
               </div>`;
             }).join('')}
-          </div>` : '<div class="empty small">No spending recorded this period.</div>'}
+          </div>` : '<div class="empty small">Belum ada pengeluaran di periode ini.</div>'}
       </div>
 
       <div class="card" style="padding:0">
-        <div class="card-title" style="padding:14px 16px 0"><span>Recent transactions</span><a href="#/transactions?reset">See all ›</a></div>
+        <div class="card-title" style="padding:14px 16px 0"><span>Transaksi terakhir</span><a href="#/transactions?reset">Lihat semua ›</a></div>
         ${recent.length
           ? `<div id="h-recent">${recent.map((t) => txRow(t, { showDate: true })).join('')}</div>`
-          : `<div class="empty"><div class="big">✍️</div>No transactions yet.<br>Tap <b>＋</b> to add your first one.</div>`}
+          : `<div class="empty"><div class="big">✍️</div>Belum ada transaksi.<br>Ketuk <b>＋</b> untuk menambah yang pertama.</div>`}
       </div>`,
     mount(root) {
       $('#h-eye', root).onclick = async () => { await setMeta('hide_balance', hidden ? '0' : '1'); changed(); };

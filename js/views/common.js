@@ -2,6 +2,8 @@ import { esc, money, fmtDate } from '../ui.js';
 
 export const changed = () => window.dispatchEvent(new Event('data-changed'));
 
+export const TYPE_LABELS = { expense: 'Pengeluaran', income: 'Pemasukan', transfer: 'Transfer', adjustment: 'Penyesuaian' };
+
 /**
  * One transaction row. With `accountId`, transfers show as in/out relative to that account.
  */
@@ -12,18 +14,18 @@ export function txRow(t, { accountId, showDate = false } = {}) {
   if (t.type === 'transfer') {
     icon = '🔁'; color = '#868e96';
     title = t.note || 'Transfer';
-    sub = `${t.account_name} → ${t.to_account_name}${t.fee ? ` · fee ${money(t.fee)}` : ''}`;
+    sub = `${t.account_name} → ${t.to_account_name}${t.fee ? ` · biaya ${money(t.fee)}` : ''}`;
     if (accountId && Number(accountId) === t.to_account_id) { amount = t.amount; cls = 'income'; }
     else if (accountId) { amount = -(t.amount + t.fee); cls = 'expense'; }
     else { amount = t.amount; cls = ''; }
   } else if (t.type === 'adjustment') {
     icon = '⚖️'; color = '#868e96';
-    title = 'Balance adjustment';
+    title = 'Penyesuaian saldo';
     sub = `${t.account_name}${note}`;
     amount = t.amount; cls = t.amount < 0 ? 'expense' : 'income';
   } else {
     icon = t.category_icon || '🏷️'; color = t.category_color;
-    title = t.parent_category_name ? `${t.category_name}` : t.category_name || '(no category)';
+    title = t.parent_category_name ? `${t.category_name}` : t.category_name || '(tanpa kategori)';
     sub = `${t.parent_category_name ? t.parent_category_name + ' · ' : ''}${t.account_name}${note}`;
     amount = t.type === 'income' ? t.amount : -t.amount;
     cls = t.type;

@@ -1,6 +1,6 @@
 // Service worker: caches the app shell so it runs fully offline.
 // Bump CACHE whenever any file below changes, so phones pick up the update.
-const CACHE = 'keuangan-v1.2.0';
+const CACHE = 'keuangan-v1.3.0';
 const FILES = [
   './',
   './index.html',

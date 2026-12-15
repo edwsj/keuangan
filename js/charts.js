@@ -220,7 +220,7 @@ export function lineChart(container, data, { height = 200, ariaLabel = '' } = {}
 export function tableView(headers, rows) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   return `
-    <details class="table-view"><summary>Show table</summary>
+    <details class="table-view"><summary>Tampilkan tabel</summary>
       <div class="tbl-scroll"><table>
         <thead><tr>${headers.map((h, i) => `<th${i ? ' class="r"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
         <tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td${i ? ' class="r num"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>

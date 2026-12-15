@@ -47,7 +47,7 @@ export async function enrollBio() {
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
       rp: { name: 'Keuangan' },
-      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'keuangan-app-lock', displayName: 'Keuangan app lock' },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'keuangan-app-lock', displayName: 'Kunci aplikasi Keuangan' },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
       timeout: 60000,
@@ -86,9 +86,9 @@ export function pinPad(el, { title, subtitle = '', length, onComplete, bio = nul
       <div class="pin-msg" role="alert"></div>
       <div class="pin-keys">
         ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join('')}
-        ${bio ? '<button type="button" data-k="bio" aria-label="Use fingerprint">👆</button>' : '<span></span>'}
+        ${bio ? '<button type="button" data-k="bio" aria-label="Gunakan sidik jari">👆</button>' : '<span></span>'}
         <button type="button" data-k="0">0</button>
-        <button type="button" data-k="del" aria-label="Delete">⌫</button>
+        <button type="button" data-k="del" aria-label="Hapus">⌫</button>
       </div>
     </div>`;
   const dots = [...el.querySelectorAll('.pin-dots i')];
@@ -185,39 +185,39 @@ export function lockNow() {
       done();
     } catch (e) {
       console.warn('Fingerprint unlock failed', e);
-      pad.message('Fingerprint not recognised. Use your PIN.');
+      pad.message('Sidik jari tidak dikenali. Gunakan PIN.');
     }
   };
   currentBio = bioEnrolled() ? tryBio : null;
   const pad = pinPad(root, {
-    title: 'Keuangan is locked',
-    subtitle: 'Enter your PIN',
+    title: 'Keuangan terkunci',
+    subtitle: 'Masukkan PIN Anda',
     length: pinLength(),
     bio: bioEnrolled() ? tryBio : null,
     async onComplete(pin, api) {
       const wait = lockoutRemaining();
-      if (wait) { api.message(`Too many attempts. Try again in ${wait}s.`); return false; }
+      if (wait) { api.message(`Terlalu banyak percobaan. Coba lagi dalam ${wait} detik.`); return false; }
       if (await verifyPin(pin)) {
         await setMeta('lock_fail_count', 0);
         done();
         return true;
       }
       const secs = await registerFailure();
-      api.message(secs ? `Wrong PIN. Locked for ${secs}s.` : 'Wrong PIN.');
+      api.message(secs ? `PIN salah. Dikunci ${secs} detik.` : 'PIN salah.');
       return false;
     },
   });
   const forgot = document.createElement('button');
   forgot.className = 'btn ghost small pin-forgot';
-  forgot.textContent = 'Forgot PIN?';
+  forgot.textContent = 'Lupa PIN?';
   forgot.onclick = async () => {
     const ok = await confirmDialog(
-      'There is no way to recover the PIN.\n\nYou can delete ALL data on this device and start fresh, then restore a backup file (the backup keeps the PIN it was made with).',
-      { okText: 'Delete all data', danger: true }
+      'PIN tidak bisa dipulihkan.\n\nAnda bisa menghapus SEMUA data di perangkat ini dan mulai dari awal, lalu memulihkan file cadangan (cadangan memakai PIN yang berlaku saat dibuat).',
+      { okText: 'Hapus semua data', danger: true }
     );
-    if (!ok || !(await confirmDialog('Delete everything on this device? This cannot be undone.', { okText: 'Yes, delete', danger: true }))) return;
+    if (!ok || !(await confirmDialog('Hapus semua data di perangkat ini? Tidak bisa dibatalkan.', { okText: 'Ya, hapus', danger: true }))) return;
     await resetDatabase();
-    toast('All data deleted', 'ok');
+    toast('Semua data dihapus', 'ok');
     done();
     location.hash = '#/home';
     window.dispatchEvent(new Event('data-changed'));

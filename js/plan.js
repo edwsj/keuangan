@@ -37,7 +37,7 @@ export function listBudgets(offset = 0) {
     const available = b.amount + carry;
     return {
       ...b,
-      name: b.category_id ? b.name : 'All spending',
+      name: b.category_id ? b.name : 'Semua pengeluaran',
       icon: b.category_id ? b.icon : '🎯',
       spent: used, carry, available,
       remaining: available - used,
@@ -55,9 +55,9 @@ export function getBudget(id) {
   return get('SELECT * FROM budgets WHERE id = ?', [id]);
 }
 export function saveBudget(b) {
-  if (!(b.amount > 0)) throw new Error('Budget amount must be more than 0.');
+  if (!(b.amount > 0)) throw new Error('Jumlah anggaran harus lebih dari 0.');
   const clash = scalar('SELECT id FROM budgets WHERE category_id IS ? AND id IS NOT ?', [b.category_id || null, b.id || null]);
-  if (clash) throw new Error('That category already has a budget.');
+  if (clash) throw new Error('Kategori itu sudah punya anggaran.');
   return write(({ run, lastId }) => {
     if (b.id) {
       run('UPDATE budgets SET category_id=?, amount=?, rollover=? WHERE id=?', [b.category_id || null, b.amount, b.rollover ? 1 : 0, b.id]);
@@ -74,14 +74,14 @@ export function deleteBudget(id) {
 // ================= Recurring =================
 
 export const FREQUENCIES = {
-  daily: { label: 'Daily', unit: 'day' },
-  weekly: { label: 'Weekly', unit: 'week' },
-  monthly: { label: 'Monthly', unit: 'month' },
-  yearly: { label: 'Yearly', unit: 'year' },
+  daily: { label: 'Harian', unit: 'hari' },
+  weekly: { label: 'Mingguan', unit: 'minggu' },
+  monthly: { label: 'Bulanan', unit: 'bulan' },
+  yearly: { label: 'Tahunan', unit: 'tahun' },
 };
 export function describeSchedule(r) {
   const f = FREQUENCIES[r.frequency];
-  return r.every === 1 ? f.label : `Every ${r.every} ${f.unit}s`;
+  return r.every === 1 ? f.label : `Setiap ${r.every} ${f.unit}`;
 }
 
 /** Occurrence n (0-based) of a schedule. Monthly/yearly keep the start day (31 → last day of shorter months). */
@@ -129,15 +129,15 @@ export function getRecurring(id) {
 }
 
 function validateRecurring(r) {
-  if (!(r.amount > 0)) throw new Error('Amount must be more than 0.');
-  if (!r.account_id) throw new Error('Choose an account.');
-  if (!r.start_date) throw new Error('Start date is required.');
-  if (r.end_date && r.end_date < r.start_date) throw new Error('End date must be after the start date.');
-  if (!(r.every >= 1)) throw new Error('Repeat interval must be at least 1.');
+  if (!(r.amount > 0)) throw new Error('Jumlah harus lebih dari 0.');
+  if (!r.account_id) throw new Error('Pilih akun.');
+  if (!r.start_date) throw new Error('Tanggal mulai wajib diisi.');
+  if (r.end_date && r.end_date < r.start_date) throw new Error('Tanggal akhir harus setelah tanggal mulai.');
+  if (!(r.every >= 1)) throw new Error('Interval pengulangan minimal 1.');
   if (r.type === 'transfer') {
-    if (!r.to_account_id) throw new Error('Choose the destination account.');
-    if (r.to_account_id === r.account_id) throw new Error('Source and destination must be different.');
-  } else if (!r.category_id) throw new Error('Choose a category.');
+    if (!r.to_account_id) throw new Error('Pilih akun tujuan.');
+    if (r.to_account_id === r.account_id) throw new Error('Akun asal dan tujuan harus berbeda.');
+  } else if (!r.category_id) throw new Error('Pilih kategori.');
 }
 
 export function saveRecurring(r) {

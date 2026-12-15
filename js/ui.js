@@ -23,9 +23,9 @@ export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-const dateFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-const shortFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-const monthFmt = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
+const dateFmt = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const shortFmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' });
+const monthFmt = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' });
 export const parseISO = (s) => {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);
@@ -79,7 +79,7 @@ export function openSheet(title, bodyHTML, { onMount } = {}) {
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="sheet-head">
         <h2>${esc(title)}</h2>
-        <button class="icon-btn" data-close aria-label="Close">✕</button>
+        <button class="icon-btn" data-close aria-label="Tutup">✕</button>
       </div>
       <div class="sheet-body">${bodyHTML}</div>
     </div>`;
@@ -123,7 +123,7 @@ export function confirmDialog(message, { okText = 'OK', danger = false } = {}) {
       <div class="dialog-panel" role="alertdialog" aria-modal="true">
         <p>${esc(message)}</p>
         <div class="dialog-actions">
-          <button class="btn ghost" data-v="0">Cancel</button>
+          <button class="btn ghost" data-v="0">Batal</button>
           <button class="btn ${danger ? 'danger' : 'primary'}" data-v="1">${esc(okText)}</button>
         </div>
       </div>`;
