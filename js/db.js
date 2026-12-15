@@ -90,6 +90,43 @@ const MIGRATIONS = [
   CREATE INDEX idx_tx_to_account ON transactions(to_account_id);
   CREATE INDEX idx_tx_category ON transactions(category_id);
   `,
+  // v2: budgets + recurring transactions
+  `
+  -- category_id NULL = overall budget (all spending). Otherwise a top-level expense category
+  -- (its sub-categories count towards it). Same amount every period.
+  -- rollover = add last period's unused amount to this period.
+  CREATE TABLE budgets (
+    id INTEGER PRIMARY KEY,
+    category_id INTEGER UNIQUE REFERENCES categories(id),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    rollover INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- next_date = date of the next occurrence not yet recorded.
+  -- auto_post = 1: recorded automatically when due; 0: shown as "due" for you to confirm.
+  CREATE TABLE recurring (
+    id INTEGER PRIMARY KEY,
+    type TEXT NOT NULL CHECK (type IN ('income','expense','transfer')),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    account_id INTEGER NOT NULL REFERENCES accounts(id),
+    to_account_id INTEGER REFERENCES accounts(id),
+    category_id INTEGER REFERENCES categories(id),
+    fee INTEGER NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT '',
+    frequency TEXT NOT NULL CHECK (frequency IN ('daily','weekly','monthly','yearly')),
+    every INTEGER NOT NULL DEFAULT 1 CHECK (every >= 1),
+    start_date TEXT NOT NULL,
+    end_date TEXT,
+    next_date TEXT,
+    auto_post INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  ALTER TABLE transactions ADD COLUMN recurring_id INTEGER REFERENCES recurring(id);
+  CREATE INDEX idx_tx_recurring ON transactions(recurring_id);
+  `,
 ];
 
 function schemaVersion(d) {

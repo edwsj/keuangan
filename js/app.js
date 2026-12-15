@@ -6,13 +6,21 @@ import * as transactions from './views/transactions.js';
 import * as accounts from './views/accounts.js';
 import * as categories from './views/categories.js';
 import * as more from './views/more.js';
+import * as budgets from './views/budgets.js';
+import * as recurring from './views/recurring.js';
+import * as reports from './views/reports.js';
+import { runAutoPost } from './plan.js';
 
 // route pattern -> view module. Each view exports render(params) -> { title, html, actions?, back?, mount? }
 const ROUTES = [
   [/^\/home$/, home, 'home'],
   [/^\/transactions$/, transactions, 'transactions'],
-  [/^\/accounts$/, accounts, 'accounts'],
-  [/^\/account\/(\d+)$/, accounts.detail, 'accounts'],
+  [/^\/accounts$/, accounts, 'more'],
+  [/^\/account\/(\d+)$/, accounts.detail, 'more'],
+  [/^\/budgets$/, budgets, 'more'],
+  [/^\/recurring$/, recurring, 'more'],
+  [/^\/reports$/, reports, 'reports'],
+  [/^\/reports\/([a-z-]+)$/, reports.report, 'reports'],
   [/^\/categories$/, categories, 'more'],
   [/^\/more$/, more, 'more'],
   [/^\/backup$/, more.backup, 'more'],
@@ -80,6 +88,17 @@ function registerSW() {
   });
 }
 
+async function postRecurring() {
+  try {
+    const n = await runAutoPost();
+    if (n) toast(`${n} recurring transaction${n > 1 ? 's' : ''} recorded`, 'ok');
+    return n;
+  } catch (e) {
+    console.error(e);
+    return 0;
+  }
+}
+
 async function start() {
   try {
     await openDatabase();
@@ -93,7 +112,12 @@ async function start() {
     navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => {});
   }
   if (!location.hash) history.replaceState(null, '', '#/home');
+  await postRecurring();
   render();
+  // Catch up recurring items when the app comes back after midnight.
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible' && (await postRecurring())) render();
+  });
   registerSW();
 }
 

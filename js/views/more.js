@@ -59,13 +59,18 @@ export function render() {
         ${item('#/accounts', '👛', 'Accounts', 'Wallets, banks, e-wallets, credit cards')}
         ${item('#/categories', '🏷️', 'Categories', 'Income and expense categories')}
       </div>
+      <div class="section-label">Planning</div>
+      <div class="list">
+        ${item('#/budgets', '🎯', 'Budgets', 'Spending limits per category')}
+        ${item('#/recurring', '🔁', 'Recurring', 'Salary, bills, subscriptions, installments')}
+      </div>
       <div class="section-label">App</div>
       <div class="list">
         ${item('#/backup', '💾', 'Backup & Restore', `Last backup: ${esc(fmtWhen(getMeta('last_backup_at')))}`)}
         ${item('#/settings', '⚙️', 'Settings', 'Period start day, backup reminder')}
       </div>
       <div class="section-label">Coming next</div>
-      <div class="card small muted">Budgets, reports, recurring transactions, debts, savings goals and PIN lock arrive in the next stages.</div>
+      <div class="card small muted">Debts &amp; receivables, savings goals and PIN lock arrive in the next stage.</div>
       <p class="muted small" style="text-align:center">Keuangan v${APP_VERSION} · Works offline · Your data stays on this device</p>`,
   };
 }

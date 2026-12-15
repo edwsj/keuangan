@@ -93,6 +93,9 @@ export function saveAccount(a) {
 export function deleteAccount(id) {
   const used = scalar('SELECT COUNT(*) FROM transactions WHERE account_id = ? OR to_account_id = ?', [id, id]);
   if (used) throw new Error('This account has transactions. Archive it instead.');
+  if (scalar('SELECT COUNT(*) FROM recurring WHERE account_id = ? OR to_account_id = ?', [id, id])) {
+    throw new Error('This account is used by a recurring transaction. Delete that first.');
+  }
   return write(({ run }) => run('DELETE FROM accounts WHERE id = ?', [id]));
 }
 /** Record an adjustment so the account balance equals `actual`. */
@@ -152,7 +155,11 @@ export function deleteCategory(id) {
     [id, id]
   );
   if (used) throw new Error('This category is used by transactions. Archive it instead.');
+  if (scalar('SELECT COUNT(*) FROM recurring WHERE category_id = ? OR category_id IN (SELECT id FROM categories WHERE parent_id = ?)', [id, id])) {
+    throw new Error('This category is used by a recurring transaction. Change that first.');
+  }
   return write(({ run }) => {
+    run('DELETE FROM budgets WHERE category_id = ?', [id]);
     run('DELETE FROM categories WHERE parent_id = ?', [id]);
     run('DELETE FROM categories WHERE id = ?', [id]);
   });

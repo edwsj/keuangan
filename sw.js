@@ -1,6 +1,6 @@
 // Service worker: caches the app shell so it runs fully offline.
 // Bump CACHE whenever any file below changes, so phones pick up the update.
-const CACHE = 'keuangan-v1.0.0';
+const CACHE = 'keuangan-v1.1.0';
 const FILES = [
   './',
   './index.html',
@@ -11,6 +11,9 @@ const FILES = [
   './js/db.js',
   './js/repo.js',
   './js/ui.js',
+  './js/plan.js',
+  './js/reports.js',
+  './js/charts.js',
   './js/views/common.js',
   './js/views/home.js',
   './js/views/transactions.js',
@@ -18,6 +21,9 @@ const FILES = [
   './js/views/categories.js',
   './js/views/more.js',
   './js/views/txform.js',
+  './js/views/budgets.js',
+  './js/views/recurring.js',
+  './js/views/reports.js',
   './js/vendor/sql-wasm-browser.js',
   './js/vendor/sql-wasm-browser.wasm',
   './icons/icon-192.png',
@@ -47,6 +53,11 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // Local development: always fetch fresh files, fall back to the cache when offline.
+  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+    e.respondWith(fetch(e.request).catch(() => caches.match(e.request, { ignoreSearch: true })));
+    return;
+  }
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((hit) => {
       if (hit) return hit;

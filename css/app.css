@@ -17,6 +17,11 @@
   --track: #e8ecf1;
   --radius: 14px;
   --shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 2px 8px rgba(0, 0, 0, .04);
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --grid: #e6e9ee;
+  --st-warning: #fbb315;
+  --st-critical: #dc3c3d;
   --nav-h: 64px;
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
@@ -38,6 +43,9 @@
     --bar: #338ced;
     --track: #2a2c31;
     --shadow: none;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --grid: #2c2e33;
   }
 }
 
@@ -260,3 +268,66 @@ select.input {
 
 .kv { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
 .kv .k { color: var(--text-2); }
+
+/* ---------- Budgets ---------- */
+.budgets { display: flex; flex-direction: column; gap: 14px; }
+.budget-row { display: block; width: 100%; background: none; border: 0; padding: 0; text-align: left; color: var(--text); }
+.budget-row .top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 6px; }
+.budget-row .top .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.budget-row .top .num { font-size: 13px; }
+.budget-row .sub { font-size: 12px; color: var(--text-2); margin-top: 5px; }
+.budget-row .sub.over { color: var(--expense); font-weight: 600; }
+.meter { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 16%, transparent); overflow: hidden; }
+.meter > div { height: 100%; border-radius: 4px; background: var(--accent); min-width: 4px; }
+.meter.warning { background: color-mix(in srgb, var(--st-warning) 22%, transparent); }
+.meter.warning > div { background: var(--st-warning); }
+.meter.over { background: color-mix(in srgb, var(--st-critical) 18%, transparent); }
+.meter.over > div { background: var(--st-critical); }
+
+.pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; margin-top: 3px; }
+.pill.warn { background: var(--warn-bg); color: var(--warn-ink); }
+
+.bar-row.tap { display: block; width: 100%; background: none; border: 0; padding: 0; text-align: left; color: var(--text); }
+.bar-row .sub { font-size: 12px; margin-top: 4px; }
+
+.stmt { border-bottom: 1px solid var(--border); }
+.stmt:last-child { border-bottom: 0; }
+.stmt .row { border-bottom: 0; padding-bottom: 4px; }
+.stmt .run { font-size: 12px; color: var(--text-3); text-align: right; padding: 0 14px 10px; }
+
+/* ---------- Charts ---------- */
+.chart-wrap { position: relative; touch-action: pan-y; }
+.chart-wrap svg { display: block; overflow: visible; user-select: none; }
+.chart-legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.axis text { font-size: 10.5px; fill: var(--text-3); font-variant-numeric: tabular-nums; }
+.axis .grid { stroke: var(--grid); stroke-width: 1; }
+.axis .zero { stroke: var(--text-3); stroke-width: 1; opacity: .6; }
+.band-hl { fill: var(--surface-2); }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.area { opacity: .1; }
+.dot { stroke: var(--surface); stroke-width: 2; }
+.crosshair { stroke: var(--text-3); stroke-width: 1; }
+.ref { stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.ref-label { font-size: 10.5px; fill: var(--text-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.chart-tip {
+  position: absolute; top: 22px; z-index: 5; pointer-events: none;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .14); font-size: 12.5px; min-width: 140px; white-space: nowrap;
+}
+.chart-tip[hidden] { display: none; }
+.chart-tip .tt { color: var(--text-2); margin-bottom: 4px; }
+.chart-tip .tr { display: flex; align-items: center; gap: 6px; }
+.chart-tip .tr i { width: 12px; height: 3px; border-radius: 2px; }
+.chart-tip .tr i.none { background: transparent; }
+.chart-tip .tr b { font-variant-numeric: tabular-nums; }
+.chart-tip .tr span { color: var(--text-2); }
+
+.table-view { margin-top: 10px; font-size: 13px; }
+.table-view summary { color: var(--accent); cursor: pointer; padding: 4px 0; }
+.tbl-scroll { overflow-x: auto; }
+.table-view table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.table-view th, .table-view td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.table-view th { color: var(--text-2); font-weight: 600; font-size: 12px; }
+.table-view .r { text-align: right; }

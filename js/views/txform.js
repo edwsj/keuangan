@@ -4,10 +4,10 @@ import { listAccounts, categoryTree, getTransaction, saveTransaction, deleteTran
 import { getMeta, setMeta } from '../db.js';
 import { changed } from './common.js';
 
-function accountOptions(accounts, selected) {
+export function accountOptions(accounts, selected) {
   return accounts.map((a) => `<option value="${a.id}" ${a.id === selected ? 'selected' : ''}>${esc(a.icon)} ${esc(a.name)} (${money(a.balance)})</option>`).join('');
 }
-function categoryOptions(kind, selected) {
+export function categoryOptions(kind, selected) {
   const tree = categoryTree(kind);
   return '<option value="">Choose category…</option>' + tree.map((p) => `
     <optgroup label="${esc(p.icon)} ${esc(p.name)}">

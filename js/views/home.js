@@ -4,6 +4,9 @@ import { getMeta, setMeta } from '../db.js';
 import { txRow, changed } from './common.js';
 import { openTxForm } from './txform.js';
 import { backupDue, doBackup } from './more.js';
+import { listBudgets, upcoming } from '../plan.js';
+import { budgetRow, daysLeftIn } from './budgets.js';
+import { recurringRow, openRecurringAction } from './recurring.js';
 
 const TOP_N = 5;
 
@@ -43,6 +46,8 @@ export function render() {
   const maxCat = Math.max(1, ...top.map((c) => c.total));
 
   const recent = listTransactions({ limit: 8 });
+  const budgets = listBudgets(0).sort((a, b) => b.pct - a.pct);
+  const soon = upcoming(7);
   const due = backupDue();
 
   return {
@@ -69,6 +74,18 @@ export function render() {
         ${s.expense ? `<div class="delta">Daily average <b class="num">${money(dailyAvg, { hidden })}</b> · on pace for <b class="num">${money(projected, { hidden })}</b> this period.</div>` : ''}
         ${delta && !hidden ? `<div class="delta">${delta}</div>` : ''}
       </div>
+
+      ${soon.length ? `
+        <div class="card" style="padding:0">
+          <div class="card-title" style="padding:14px 16px 0"><span>Upcoming (7 days)</span><a href="#/recurring">All ›</a></div>
+          <div id="h-soon">${soon.map((r) => recurringRow(r)).join('')}</div>
+        </div>` : ''}
+
+      ${budgets.length ? `
+        <div class="card">
+          <div class="card-title"><span>Budgets</span><a href="#/budgets">All ›</a></div>
+          <div class="budgets" id="h-budgets">${budgets.slice(0, 4).map((b) => budgetRow(b, { daysLeft: daysLeftIn(cur), hidden })).join('')}</div>
+        </div>` : ''}
 
       ${accounts.length ? `
         <div class="section-label">Accounts</div>
@@ -108,6 +125,11 @@ export function render() {
     mount(root) {
       $('#h-eye', root).onclick = async () => { await setMeta('hide_balance', hidden ? '0' : '1'); changed(); };
       $('#h-backup', root)?.addEventListener('click', () => attempt(doBackup).then(changed));
+      $('#h-soon', root)?.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-rec]');
+        b && openRecurringAction(Number(b.dataset.rec));
+      });
+      $('#h-budgets', root)?.addEventListener('click', () => (location.hash = '#/budgets'));
       $('#h-recent', root)?.addEventListener('click', (e) => {
         const b = e.target.closest('[data-tx]');
         b && openTxForm({ id: Number(b.dataset.tx) });
