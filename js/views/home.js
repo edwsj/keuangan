@@ -7,6 +7,8 @@ import { backupDue, doBackup } from './more.js';
 import { listBudgets, upcoming } from '../plan.js';
 import { budgetRow, daysLeftIn } from './budgets.js';
 import { recurringRow, openRecurringAction } from './recurring.js';
+import { listGoals } from '../goals.js';
+import { goalCard } from './goals.js';
 
 const TOP_N = 5;
 
@@ -48,6 +50,7 @@ export function render() {
   const recent = listTransactions({ limit: 8 });
   const budgets = listBudgets(0).sort((a, b) => b.pct - a.pct);
   const soon = upcoming(7);
+  const goals = listGoals().filter((g) => !g.done).slice(0, 3);
   const due = backupDue();
 
   return {
@@ -85,6 +88,12 @@ export function render() {
         <div class="card">
           <div class="card-title"><span>Budgets</span><a href="#/budgets">All ›</a></div>
           <div class="budgets" id="h-budgets">${budgets.slice(0, 4).map((b) => budgetRow(b, { daysLeft: daysLeftIn(cur), hidden })).join('')}</div>
+        </div>` : ''}
+
+      ${goals.length ? `
+        <div class="card">
+          <div class="card-title"><span>Savings goals</span><a href="#/goals">All ›</a></div>
+          <div class="goals">${goals.map((g) => goalCard(g, { hidden })).join('')}</div>
         </div>` : ''}
 
       ${accounts.length ? `

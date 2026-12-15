@@ -127,6 +127,31 @@ const MIGRATIONS = [
   ALTER TABLE transactions ADD COLUMN recurring_id INTEGER REFERENCES recurring(id);
   CREATE INDEX idx_tx_recurring ON transactions(recurring_id);
   `,
+  // v3: savings goals
+  `
+  -- account_id set: progress = that account's balance (e.g. a dedicated savings account).
+  -- account_id NULL: progress = sum of goal_entries (money you set aside, tracked by hand).
+  CREATE TABLE goals (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT '🎯',
+    color TEXT NOT NULL DEFAULT '#257de0',
+    target INTEGER NOT NULL CHECK (target > 0),
+    target_date TEXT,
+    account_id INTEGER REFERENCES accounts(id),
+    archived INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE goal_entries (
+    id INTEGER PRIMARY KEY,
+    goal_id INTEGER NOT NULL REFERENCES goals(id),
+    date TEXT NOT NULL,
+    amount INTEGER NOT NULL CHECK (amount <> 0),
+    note TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX idx_goal_entries_goal ON goal_entries(goal_id);
+  `,
 ];
 
 function schemaVersion(d) {

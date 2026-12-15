@@ -9,7 +9,10 @@ import * as more from './views/more.js';
 import * as budgets from './views/budgets.js';
 import * as recurring from './views/recurring.js';
 import * as reports from './views/reports.js';
+import * as goals from './views/goals.js';
 import { runAutoPost } from './plan.js';
+import { lockNow, initAutoLock } from './lock.js';
+import * as security from './views/security.js';
 
 // route pattern -> view module. Each view exports render(params) -> { title, html, actions?, back?, mount? }
 const ROUTES = [
@@ -19,12 +22,15 @@ const ROUTES = [
   [/^\/account\/(\d+)$/, accounts.detail, 'more'],
   [/^\/budgets$/, budgets, 'more'],
   [/^\/recurring$/, recurring, 'more'],
+  [/^\/goals$/, goals, 'more'],
+  [/^\/goal\/(\d+)$/, goals.detail, 'more'],
   [/^\/reports$/, reports, 'reports'],
   [/^\/reports\/([a-z-]+)$/, reports.report, 'reports'],
   [/^\/categories$/, categories, 'more'],
   [/^\/more$/, more, 'more'],
   [/^\/backup$/, more.backup, 'more'],
   [/^\/settings$/, more.settings, 'more'],
+  [/^\/security$/, security, 'more'],
 ];
 
 function currentPath() {
@@ -112,6 +118,8 @@ async function start() {
     navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => {});
   }
   if (!location.hash) history.replaceState(null, '', '#/home');
+  initAutoLock();
+  await lockNow(); // no-op when the app lock is off
   await postRecurring();
   render();
   // Catch up recurring items when the app comes back after midnight.

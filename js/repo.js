@@ -96,6 +96,9 @@ export function deleteAccount(id) {
   if (scalar('SELECT COUNT(*) FROM recurring WHERE account_id = ? OR to_account_id = ?', [id, id])) {
     throw new Error('This account is used by a recurring transaction. Delete that first.');
   }
+  if (scalar('SELECT COUNT(*) FROM goals WHERE account_id = ?', [id])) {
+    throw new Error('This account is linked to a savings goal. Unlink it first.');
+  }
   return write(({ run }) => run('DELETE FROM accounts WHERE id = ?', [id]));
 }
 /** Record an adjustment so the account balance equals `actual`. */

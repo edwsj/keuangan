@@ -32,6 +32,13 @@ It is built with HTML, vanilla JS and SQLite (sql.js / WebAssembly).
   - Every chart has a "Show table" view with the exact values.
 - **Export CSV**: a range or all transactions, comma or semicolon separator, with a UTF-8 BOM for Excel. Expenses are negative.
 
+### Stage 3
+
+- **Savings goals**: a target amount and an optional target date. The app shows how much to save each month to reach it, and warns when the date has passed. Progress follows either the balance of a linked account (e.g. a dedicated savings account) or manual add/withdraw entries, which do not touch your accounts. The top 3 unfinished goals appear on the dashboard.
+- **App lock**: a 4- or 6-digit PIN, stored only as a salted PBKDF2-SHA256 hash. Easy PINs (1111, 1234) are rejected. The lock triggers immediately or after 1/5/15 minutes in the background. After 5 wrong attempts the app waits 30 s, then doubles the wait each time (up to 15 min). Optional fingerprint/face unlock uses the phone's own authenticator (WebAuthn), and the PIN always works as a fallback.
+  - The lock is a privacy screen. The database and backup files are **not encrypted**.
+  - There is no PIN recovery: "Forgot PIN?" deletes all data on the device, and you then restore a backup. A backup keeps the PIN it was made with.
+
 ## Run locally
 
 ```powershell
@@ -79,13 +86,11 @@ js/db.js                SQLite + IndexedDB, schema, migrations, backup/restore
 js/repo.js              Data access & summaries
 js/ui.js                Formatting, sheets, dialogs, toasts
 js/plan.js              Budgets & recurring schedules
+js/goals.js             Savings goals
+js/lock.js              App lock: PIN hashing, PIN pad, lock screen, fingerprint
 js/reports.js           Report queries
 js/charts.js            SVG column/line charts with tooltips + table view
-js/views/*.js           Pages (home, transactions, accounts, categories, budgets, recurring, reports, more) and the transaction form
+js/views/*.js           Pages (home, transactions, accounts, categories, budgets, recurring, reports, goals, security, more) and the transaction form
 js/vendor/              sql.js 1.17.0 (MIT)
 tools/                  Local server and icon generator (not needed on the phone)
 ```
-
-## Roadmap
-
-- **Stage 3**: debts/receivables, savings goals, PIN lock.
