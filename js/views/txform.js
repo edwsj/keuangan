@@ -1,0 +1,143 @@
+// Add / edit transaction sheet.
+import { $, $$, esc, openSheet, closeSheet, bindAmount, readAmount, amountValue, attempt, confirmDialog, money } from '../ui.js';
+import { listAccounts, categoryTree, getTransaction, saveTransaction, deleteTransaction, todayISO } from '../repo.js';
+import { getMeta, setMeta } from '../db.js';
+import { changed } from './common.js';
+
+function accountOptions(accounts, selected) {
+  return accounts.map((a) => `<option value="${a.id}" ${a.id === selected ? 'selected' : ''}>${esc(a.icon)} ${esc(a.name)} (${money(a.balance)})</option>`).join('');
+}
+function categoryOptions(kind, selected) {
+  const tree = categoryTree(kind);
+  return '<option value="">Choose category…</option>' + tree.map((p) => `
+    <optgroup label="${esc(p.icon)} ${esc(p.name)}">
+      <option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(p.name)}</option>
+      ${p.children.map((c) => `<option value="${c.id}" ${c.id === selected ? 'selected' : ''}>  ${esc(c.name)}</option>`).join('')}
+    </optgroup>`).join('');
+}
+
+/**
+ * openTxForm({ id }) to edit, or openTxForm({ type, accountId }) to add.
+ * Adjustments are edited here too (amount + date + note only).
+ */
+export function openTxForm({ id, type, accountId } = {}) {
+  const t = id ? getTransaction(id) : null;
+  const accounts = listAccounts();
+  // Keep an archived account selectable when editing an old transaction.
+  if (t) {
+    for (const aid of [t.account_id, t.to_account_id]) {
+      if (aid && !accounts.some((a) => a.id === aid)) {
+        accounts.push(...listAccounts({ includeArchived: true }).filter((a) => a.id === aid));
+      }
+    }
+  }
+  if (!accounts.length) {
+    openSheet('No accounts', `<p>Create an account first.</p><a class="btn primary block" href="#/accounts">Go to Accounts</a>`);
+    $('#sheet a').addEventListener('click', () => closeSheet());
+    return;
+  }
+  const lastAcc = Number(getMeta('last_account_id', 0));
+  const defaultAcc = accountId || (accounts.some((a) => a.id === lastAcc) ? lastAcc : accounts[0].id);
+  const state = {
+    type: t ? t.type : type || 'expense',
+    account_id: t ? t.account_id : defaultAcc,
+    to_account_id: t ? t.to_account_id : accounts.find((a) => a.id !== defaultAcc)?.id,
+    category_id: t ? t.category_id : null,
+  };
+  const isAdj = state.type === 'adjustment';
+
+  const html = `
+    <form id="txf" autocomplete="off">
+      ${isAdj ? '' : `
+      <div class="seg" role="radiogroup">
+        ${['expense', 'income', 'transfer'].map((k) => `
+          <label><input type="radio" name="type" value="${k}" ${state.type === k ? 'checked' : ''}><span>${k[0].toUpperCase() + k.slice(1)}</span></label>`).join('')}
+      </div>`}
+      <div class="field">
+        <label for="f-amount">Amount (Rp)${isAdj ? ' — negative to reduce' : ''}</label>
+        <input id="f-amount" class="input amount num" inputmode="${isAdj ? 'text' : 'numeric'}" placeholder="0" value="${amountValue(t ? t.amount : 0)}" required>
+      </div>
+      <div class="field">
+        <label for="f-account" id="lbl-account">Account</label>
+        <select id="f-account" class="input">${accountOptions(accounts, state.account_id)}</select>
+      </div>
+      <div class="field" data-for="transfer">
+        <label for="f-to">To account</label>
+        <select id="f-to" class="input">${accountOptions(accounts, state.to_account_id)}</select>
+      </div>
+      <div class="field" data-for="transfer">
+        <label for="f-fee">Transfer fee (optional)</label>
+        <input id="f-fee" class="input num" inputmode="numeric" placeholder="0" value="${amountValue(t ? t.fee : 0)}">
+        <div class="hint">Charged to the source account and counted as an expense.</div>
+      </div>
+      <div class="field" data-for="income expense">
+        <label for="f-cat">Category</label>
+        <select id="f-cat" class="input"></select>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label for="f-date">Date</label>
+          <input id="f-date" type="date" class="input" value="${t ? t.date : todayISO()}" required>
+        </div>
+        <div class="field">
+          <label for="f-note">Note</label>
+          <input id="f-note" class="input" maxlength="200" placeholder="Optional" value="${esc(t ? t.note : '')}">
+        </div>
+      </div>
+      <div class="btn-row">
+        ${t ? '<button type="button" class="btn danger" id="f-del">Delete</button>' : ''}
+        <button type="submit" class="btn primary">${t ? 'Save' : 'Add'}</button>
+      </div>
+    </form>`;
+
+  const title = t ? (isAdj ? 'Edit adjustment' : 'Edit transaction') : 'New transaction';
+  openSheet(title, html, {
+    onMount(panel) {
+      const form = $('#txf', panel);
+      const amount = $('#f-amount', panel);
+      const fee = $('#f-fee', panel);
+      const cat = $('#f-cat', panel);
+      bindAmount(amount, { allowNegative: isAdj });
+      bindAmount(fee);
+
+      const sync = () => {
+        $$('[data-for]', panel).forEach((el) => el.classList.toggle('hidden', !el.dataset.for.split(' ').includes(state.type)));
+        $('#lbl-account', panel).textContent = state.type === 'transfer' ? 'From account' : 'Account';
+        if (state.type === 'income' || state.type === 'expense') {
+          // Keep the chosen category only if it belongs to this kind.
+          cat.innerHTML = categoryOptions(state.type, state.category_id);
+          if (cat.value === '') state.category_id = null;
+        }
+      };
+      $$('input[name=type]', panel).forEach((r) => r.addEventListener('change', () => { state.type = r.value; sync(); }));
+      cat.addEventListener('change', () => (state.category_id = Number(cat.value) || null));
+      sync();
+      if (!t) setTimeout(() => amount.focus(), 250);
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = {
+          id: t?.id,
+          type: state.type,
+          amount: readAmount(amount),
+          account_id: Number($('#f-account', panel).value),
+          to_account_id: Number($('#f-to', panel).value),
+          category_id: Number(cat.value) || null,
+          fee: readAmount(fee),
+          date: $('#f-date', panel).value,
+          note: $('#f-note', panel).value.trim(),
+        };
+        const ok = await attempt(async () => {
+          await saveTransaction(data);
+          if (!t) await setMeta('last_account_id', data.account_id);
+        }, t ? 'Saved' : 'Transaction added');
+        if (ok) { await closeSheet(); changed(); }
+      });
+
+      $('#f-del', panel)?.addEventListener('click', async () => {
+        if (!(await confirmDialog('Delete this transaction?', { okText: 'Delete', danger: true }))) return;
+        if (await attempt(() => deleteTransaction(t.id), 'Deleted')) { await closeSheet(); changed(); }
+      });
+    },
+  });
+}

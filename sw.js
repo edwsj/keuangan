@@ -1,0 +1,58 @@
+// Service worker: caches the app shell so it runs fully offline.
+// Bump CACHE whenever any file below changes, so phones pick up the update.
+const CACHE = 'keuangan-v1.0.0';
+const FILES = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './css/app.css',
+  './js/app.js',
+  './js/config.js',
+  './js/db.js',
+  './js/repo.js',
+  './js/ui.js',
+  './js/views/common.js',
+  './js/views/home.js',
+  './js/views/transactions.js',
+  './js/views/accounts.js',
+  './js/views/categories.js',
+  './js/views/more.js',
+  './js/views/txform.js',
+  './js/vendor/sql-wasm-browser.js',
+  './js/vendor/sql-wasm-browser.wasm',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/maskable-192.png',
+  './icons/maskable-512.png',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('keuangan-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+// The page asks the new version to take over when the user taps "Reload".
+self.addEventListener('message', (e) => {
+  if (e.data === 'skip-waiting') self.skipWaiting();
+});
+
+// Cache-first for our own files; never touches anything else.
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  e.respondWith(
+    caches.match(e.request, { ignoreSearch: true }).then((hit) => {
+      if (hit) return hit;
+      return fetch(e.request).catch(() =>
+        e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()
+      );
+    })
+  );
+});

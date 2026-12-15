@@ -1,0 +1,101 @@
+import { openDatabase } from './db.js';
+import { $, $$, esc, toast } from './ui.js';
+import { openTxForm } from './views/txform.js';
+import * as home from './views/home.js';
+import * as transactions from './views/transactions.js';
+import * as accounts from './views/accounts.js';
+import * as categories from './views/categories.js';
+import * as more from './views/more.js';
+
+// route pattern -> view module. Each view exports render(params) -> { title, html, actions?, back?, mount? }
+const ROUTES = [
+  [/^\/home$/, home, 'home'],
+  [/^\/transactions$/, transactions, 'transactions'],
+  [/^\/accounts$/, accounts, 'accounts'],
+  [/^\/account\/(\d+)$/, accounts.detail, 'accounts'],
+  [/^\/categories$/, categories, 'more'],
+  [/^\/more$/, more, 'more'],
+  [/^\/backup$/, more.backup, 'more'],
+  [/^\/settings$/, more.settings, 'more'],
+];
+
+function currentPath() {
+  return (location.hash || '#/home').slice(1);
+}
+
+export function render() {
+  const path = currentPath().split('?')[0];
+  const found = ROUTES.find(([re]) => re.test(path));
+  if (!found) { location.hash = '#/home'; return; }
+  const [re, view, tab] = found;
+  const params = path.match(re).slice(1);
+  const query = Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || ''));
+  const fn = typeof view === 'function' ? view : view.render;
+  let out;
+  try {
+    out = fn(params, query);
+  } catch (e) {
+    console.error(e);
+    out = { title: 'Error', html: `<div class="empty">Something went wrong.<br><span class="small">${esc(e.message)}</span></div>` };
+  }
+  $('#page-title').innerHTML = (out.back ? `<a class="back" href="${out.back}" aria-label="Back">‹</a>` : '') + esc(out.title);
+  $('#topbar-actions').innerHTML = out.actions || '';
+  const viewEl = $('#view');
+  viewEl.innerHTML = out.html;
+  $$('.bottomnav a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
+  out.mount && out.mount(viewEl);
+  document.title = `${out.title} · Keuangan`;
+}
+
+// Re-render the current page after any data change.
+window.addEventListener('data-changed', () => render());
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+
+$('#fab').addEventListener('click', () => {
+  const m = currentPath().split('?')[0].match(/^\/account\/(\d+)/);
+  openTxForm({ accountId: m ? Number(m[1]) : undefined });
+});
+
+// ---------- Service worker (offline + updates) ----------
+function registerSW() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const showUpdate = (worker) => {
+      $('#update-bar').hidden = false;
+      $('#update-reload').onclick = () => worker.postMessage('skip-waiting');
+    };
+    if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w && w.addEventListener('statechange', () => {
+        if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w);
+      });
+    });
+  }).catch((e) => console.warn('SW registration failed', e));
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return;
+    reloading = true;
+    location.reload();
+  });
+}
+
+async function start() {
+  try {
+    await openDatabase();
+  } catch (e) {
+    console.error(e);
+    $('#view').innerHTML = `<div class="empty"><div class="big">⚠️</div>Could not open the database.<br><span class="small">${esc(e.message)}</span></div>`;
+    return;
+  }
+  // Ask the browser not to evict our data when storage is low.
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => {});
+  }
+  if (!location.hash) history.replaceState(null, '', '#/home');
+  render();
+  registerSW();
+}
+
+window.addEventListener('error', (e) => toast(e.message, 'error'));
+start();
