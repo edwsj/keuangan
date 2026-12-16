@@ -19,7 +19,7 @@ export function iso(d) {
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
-function clampDay(y, m, day) {
+export function clampDay(y, m, day) {
   const last = new Date(y, m + 1, 0).getDate();
   return new Date(y, m, Math.min(day, last));
 }
@@ -65,8 +65,8 @@ export function listAccounts({ includeArchived = false, asOf = '9999-12-31' } = 
     [asOf]
   );
 }
-export function getAccount(id) {
-  return get(`SELECT a.*, ${BALANCE_SQL} AS balance FROM accounts a WHERE a.id = ?`, ['9999-12-31', id]);
+export function getAccount(id, asOf = '9999-12-31') {
+  return get(`SELECT a.*, ${BALANCE_SQL} AS balance FROM accounts a WHERE a.id = ?`, [asOf, id]);
 }
 export function totalBalance() {
   return listAccounts()
@@ -74,18 +74,24 @@ export function totalBalance() {
     .reduce((s, a) => s + a.balance, 0);
 }
 export function saveAccount(a) {
+  const isCredit = a.type === 'credit';
+  const day = (d) => (isCredit && Number(d) >= 1 && Number(d) <= 31 ? Number(d) : null);
+  const limit = isCredit ? Number(a.credit_limit) || 0 : 0;
+  if (limit < 0) throw new Error('Limit tidak boleh negatif.');
+  const credit = [limit, day(a.statement_day), day(a.due_day)];
   return write(({ run, lastId }) => {
     if (a.id) {
       run(
-        `UPDATE accounts SET name=?, type=?, opening_balance=?, color=?, icon=?, include_in_total=?, archived=?, updated_at=datetime('now') WHERE id=?`,
-        [a.name, a.type, a.opening_balance, a.color, a.icon, a.include_in_total ? 1 : 0, a.archived ? 1 : 0, a.id]
+        `UPDATE accounts SET name=?, type=?, opening_balance=?, color=?, icon=?, include_in_total=?, archived=?,
+           credit_limit=?, statement_day=?, due_day=?, updated_at=datetime('now') WHERE id=?`,
+        [a.name, a.type, a.opening_balance, a.color, a.icon, a.include_in_total ? 1 : 0, a.archived ? 1 : 0, ...credit, a.id]
       );
       return a.id;
     }
     const order = scalar('SELECT COALESCE(MAX(sort_order), 0) + 1 FROM accounts');
     run(
-      'INSERT INTO accounts (name, type, opening_balance, color, icon, include_in_total, sort_order) VALUES (?,?,?,?,?,?,?)',
-      [a.name, a.type, a.opening_balance, a.color, a.icon, a.include_in_total ? 1 : 0, order]
+      'INSERT INTO accounts (name, type, opening_balance, color, icon, include_in_total, sort_order, credit_limit, statement_day, due_day) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      [a.name, a.type, a.opening_balance, a.color, a.icon, a.include_in_total ? 1 : 0, order, ...credit]
     );
     return lastId();
   });
@@ -175,7 +181,11 @@ const TX_SELECT = `
     ta.name AS to_account_name, ta.icon AS to_account_icon,
     c.name AS category_name, c.icon AS category_icon, c.color AS category_color,
     p.name AS parent_category_name,
-    (SELECT group_concat(g.name, char(31)) FROM transaction_tags x JOIN tags g ON g.id = x.tag_id WHERE x.transaction_id = t.id) AS tag_list
+    (SELECT group_concat(g.name, char(31)) FROM transaction_tags x JOIN tags g ON g.id = x.tag_id WHERE x.transaction_id = t.id) AS tag_list,
+    a.type AS account_type,
+    (SELECT i.months FROM installments i WHERE i.transaction_id = t.id) AS inst_months,
+    (SELECT i.first_month FROM installments i WHERE i.transaction_id = t.id) AS inst_first_month,
+    (SELECT i.paid_off_date FROM installments i WHERE i.transaction_id = t.id) AS inst_paid_off
   FROM transactions t
   JOIN accounts a ON a.id = t.account_id
   LEFT JOIN accounts ta ON ta.id = t.to_account_id
@@ -254,6 +264,18 @@ export function saveTransaction(t) {
     }
     // Tags are only touched when the caller passes them (the form does; adjustments don't).
     if (Array.isArray(t.tags)) setTags(run, get, id, t.type === 'adjustment' ? [] : t.tags);
+    // Installments: only an expense on a credit card can carry one.
+    const onCard = t.type === 'expense' && get('SELECT type FROM accounts WHERE id = ?', [t.account_id])?.type === 'credit';
+    if (!onCard || t.installment === null) {
+      run('DELETE FROM installments WHERE transaction_id = ?', [id]);
+    } else if (t.installment) {
+      const { months, first_month } = t.installment;
+      run(
+        `INSERT INTO installments (transaction_id, months, first_month) VALUES (?, ?, ?)
+         ON CONFLICT(transaction_id) DO UPDATE SET months = excluded.months, first_month = excluded.first_month`,
+        [id, months, first_month]
+      );
+    }
     return id;
   });
 }
@@ -272,10 +294,17 @@ function validateTx(t) {
   } else if (!t.category_id) {
     throw new Error('Pilih kategori.');
   }
+  if (t.installment) {
+    const m = Number(t.installment.months);
+    if (!(m >= 2 && m <= 60)) throw new Error('Tenor cicilan 2–60 bulan.');
+    if (!/^\d{4}-\d{2}$/.test(t.installment.first_month || '')) throw new Error('Pilih bulan cicilan pertama.');
+    if (t.amount < m) throw new Error('Jumlah terlalu kecil untuk dicicil.');
+  }
 }
 export function deleteTransaction(id) {
   return write(({ run }) => {
     run('DELETE FROM transaction_tags WHERE transaction_id = ?', [id]);
+    run('DELETE FROM installments WHERE transaction_id = ?', [id]);
     run('DELETE FROM transactions WHERE id = ?', [id]);
   });
 }

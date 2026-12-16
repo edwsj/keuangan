@@ -168,6 +168,24 @@ const MIGRATIONS = [
   );
   CREATE INDEX idx_transaction_tags_tag ON transaction_tags(tag_id);
   `,
+  // v6: credit cards — limit, statement & due day, installment plans
+  `
+  ALTER TABLE accounts ADD COLUMN credit_limit INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE accounts ADD COLUMN statement_day INTEGER;
+  ALTER TABLE accounts ADD COLUMN due_day INTEGER;
+  -- An expense on a credit card converted to installments. The expense itself stays
+  -- the full amount (counted when bought); this only spreads what gets billed.
+  -- first_month = 'YYYY-MM' of the statement that carries installment 1.
+  -- paid_off_date set = the rest was billed at once (early payoff).
+  CREATE TABLE installments (
+    id INTEGER PRIMARY KEY,
+    transaction_id INTEGER NOT NULL UNIQUE REFERENCES transactions(id) ON DELETE CASCADE,
+    months INTEGER NOT NULL CHECK (months BETWEEN 2 AND 60),
+    first_month TEXT NOT NULL,
+    paid_off_date TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  `,
 ];
 
 function schemaVersion(d) {

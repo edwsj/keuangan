@@ -1,6 +1,7 @@
 import { $, esc, money, openSheet, closeSheet, bindAmount, readAmount, amountValue, attempt, confirmDialog, iconPicker, colorPicker } from '../ui.js';
 import { ACCOUNT_TYPES, listAccounts, getAccount, saveAccount, deleteAccount, adjustBalance, listTransactions } from '../repo.js';
 import { changed, txGroupedList } from './common.js';
+import { creditSection, bindCreditSection } from './credit.js';
 import { openTxForm } from './txform.js';
 
 export function render() {
@@ -56,6 +57,7 @@ export function detail([id]) {
         <div class="label">${esc(a.icon)} ${ACCOUNT_TYPES[a.type].label}${a.archived ? ' · diarsipkan' : ''}</div>
         <div class="big num">${money(a.balance)}</div>
       </div>
+      ${a.type === 'credit' ? creditSection(a) : ''}
       <div class="btn-row" style="margin:0 0 4px">
         <button class="btn" id="acc-adjust">⚖️ Sesuaikan saldo</button>
         <a class="btn" href="#/transactions?account=${a.id}">📋 Per periode</a>
@@ -67,6 +69,7 @@ export function detail([id]) {
     mount(root) {
       $('#acc-edit').onclick = () => openAccountForm(a);
       $('#acc-adjust').onclick = () => openAdjust(a);
+      if (a.type === 'credit') bindCreditSection(root, a);
       $('#acc-tx', root).addEventListener('click', (e) => {
         const b = e.target.closest('[data-tx]');
         b && openTxForm({ id: Number(b.dataset.tx) });
@@ -99,7 +102,8 @@ function openAdjust(a) {
 }
 
 export function openAccountForm(a = null) {
-  const v = a || { name: '', type: 'bank', opening_balance: 0, color: '#257de0', icon: '🏦', include_in_total: 1, archived: 0 };
+  const v = a || { name: '', type: 'bank', opening_balance: 0, color: '#257de0', icon: '🏦', include_in_total: 1, archived: 0, credit_limit: 0, statement_day: null, due_day: null };
+  const dayOptions = (sel) => '<option value="">—</option>' + Array.from({ length: 31 }, (_, i) => i + 1).map((d) => `<option value="${d}" ${d === sel ? 'selected' : ''}>${d}</option>`).join('');
   openSheet(a ? 'Ubah akun' : 'Akun baru', `
     <form id="accf" autocomplete="off">
       <div class="field"><label for="a-name">Nama</label>
@@ -109,6 +113,16 @@ export function openAccountForm(a = null) {
       <div class="field"><label for="a-open">Saldo awal (Rp)</label>
         <input id="a-open" class="input num" inputmode="text" value="${amountValue(v.opening_balance)}" placeholder="0">
         <div class="hint">Saldo sebelum transaksi pertama yang dicatat. Untuk kartu kredit, isi hutang sebagai angka negatif.</div></div>
+      <div id="a-credit">
+        <div class="field"><label for="a-limit">Limit kredit (Rp)</label>
+          <input id="a-limit" class="input num" inputmode="numeric" value="${amountValue(v.credit_limit || 0)}" placeholder="0">
+          <div class="hint">Untuk menghitung sisa limit. Kosongkan jika tidak perlu.</div></div>
+        <div class="two">
+          <div class="field"><label for="a-stmt">Tanggal cetak tagihan</label><select id="a-stmt" class="input">${dayOptions(v.statement_day)}</select></div>
+          <div class="field"><label for="a-due">Tanggal jatuh tempo</label><select id="a-due" class="input">${dayOptions(v.due_day)}</select></div>
+        </div>
+        <div class="hint" style="margin-top:-6px;margin-bottom:12px">Lihat di lembar tagihan kartu. Dipakai untuk menghitung tagihan dan pengingat jatuh tempo.</div>
+      </div>
       <div class="field"><span class="lbl">Ikon</span>${iconPicker('a-icon', v.icon)}</div>
       <div class="field"><span class="lbl">Warna</span>${colorPicker('a-color', v.color)}</div>
       <label class="check"><input type="checkbox" id="a-total" ${v.include_in_total ? 'checked' : ''}> Hitung di total saldo</label>
@@ -122,7 +136,12 @@ export function openAccountForm(a = null) {
       const open = $('#a-open', panel);
       bindAmount(open, { allowNegative: true });
       const typeSel = $('#a-type', panel);
+      const limit = $('#a-limit', panel);
+      bindAmount(limit);
+      const syncCredit = () => $('#a-credit', panel).classList.toggle('hidden', typeSel.value !== 'credit');
+      syncCredit();
       typeSel.onchange = () => {
+        syncCredit();
         // Suggest the type's icon when the user hasn't picked one yet.
         if (!a) {
           const r = panel.querySelector(`input[name=a-icon][value="${ACCOUNT_TYPES[typeSel.value].icon}"]`);
@@ -139,6 +158,9 @@ export function openAccountForm(a = null) {
           color: panel.querySelector('input[name=a-color]:checked')?.value || '#257de0',
           include_in_total: $('#a-total', panel).checked,
           archived: a ? $('#a-arch', panel).checked : false,
+          credit_limit: readAmount(limit),
+          statement_day: Number($('#a-stmt', panel).value) || null,
+          due_day: Number($('#a-due', panel).value) || null,
         };
         let newId;
         const ok = await attempt(async () => {

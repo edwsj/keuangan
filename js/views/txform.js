@@ -2,6 +2,10 @@
 import { $, $$, esc, openSheet, closeSheet, bindAmount, readAmount, amountValue, attempt, confirmDialog, money } from '../ui.js';
 import { listAccounts, categoryTree, getTransaction, saveTransaction, deleteTransaction, todayISO, cleanTagName } from '../repo.js';
 import { listTags } from '../tags.js';
+import { cycleOf, addMonths } from '../credit.js';
+
+const TENORS = [3, 6, 12, 18, 24, 36];
+const monthLabel = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' });
 import { getMeta, setMeta } from '../db.js';
 import { changed, TYPE_LABELS } from './common.js';
 
@@ -20,9 +24,10 @@ export function categoryOptions(kind, selected) {
 /**
  * openTxForm({ id }) to edit, openTxForm({ type, accountId }) to add,
  * or openTxForm({ id, copy: true }) to add a new one prefilled from an existing one (date = today).
+ * openTxForm({ type: 'transfer', toAccountId, amount }) prefills a payment (e.g. a credit card bill).
  * Adjustments are edited here too (amount + date + note only).
  */
-export function openTxForm({ id, type, accountId, copy = false } = {}) {
+export function openTxForm({ id, type, accountId, toAccountId, amount: presetAmount, note: presetNote, copy = false } = {}) {
   const src = id ? getTransaction(id) : null; // values to prefill
   const t = copy ? null : src; // the transaction being edited, if any
   const accounts = listAccounts();
@@ -40,13 +45,21 @@ export function openTxForm({ id, type, accountId, copy = false } = {}) {
     return;
   }
   const lastAcc = Number(getMeta('last_account_id', 0));
-  const defaultAcc = accountId || (accounts.some((a) => a.id === lastAcc) ? lastAcc : accounts[0].id);
+  let defaultAcc = accountId || (accounts.some((a) => a.id === lastAcc) ? lastAcc : accounts[0].id);
+  // Paying into toAccountId: the source must be a different account, preferably not another card.
+  if (toAccountId && defaultAcc === toAccountId) {
+    const others = accounts.filter((x) => x.id !== toAccountId);
+    const funds = others.filter((x) => x.type !== 'credit').sort((x, y) => y.balance - x.balance);
+    defaultAcc = (funds[0] || others[0])?.id;
+  }
   const state = {
     type: src ? src.type : type || 'expense',
     account_id: src ? src.account_id : defaultAcc,
-    to_account_id: src?.to_account_id || accounts.find((a) => a.id !== (src ? src.account_id : defaultAcc))?.id,
+    to_account_id: src?.to_account_id || toAccountId || accounts.find((a) => a.id !== (src ? src.account_id : defaultAcc))?.id,
     category_id: src ? src.category_id : null,
     tags: src ? [...src.tags] : [],
+    // Installments belong to one purchase; a copy starts without one.
+    inst: t && t.inst_months ? { months: t.inst_months, first_month: t.inst_first_month, auto: false } : null,
   };
   const isAdj = state.type === 'adjustment';
 
@@ -59,7 +72,7 @@ export function openTxForm({ id, type, accountId, copy = false } = {}) {
       </div>`}
       <div class="field">
         <label for="f-amount">Jumlah (Rp)${isAdj ? ' — negatif untuk mengurangi' : ''}</label>
-        <input id="f-amount" class="input amount num" inputmode="${isAdj ? 'text' : 'numeric'}" placeholder="0" value="${amountValue(src ? src.amount : 0)}" required>
+        <input id="f-amount" class="input amount num" inputmode="${isAdj ? 'text' : 'numeric'}" placeholder="0" value="${amountValue(src ? src.amount : presetAmount || 0)}" required>
       </div>
       <div class="field">
         <label for="f-account" id="lbl-account">Akun</label>
@@ -78,6 +91,18 @@ export function openTxForm({ id, type, accountId, copy = false } = {}) {
         <label for="f-cat">Kategori</label>
         <select id="f-cat" class="input"></select>
       </div>
+      <div class="field inst-field" data-for="expense" id="f-inst-wrap">
+        <label for="f-inst">💳 Cicilan</label>
+        <select id="f-inst" class="input">
+          <option value="0">Tidak dicicil (bayar penuh)</option>
+          ${[...new Set([...TENORS, state.inst?.months].filter(Boolean))].sort((a, b) => a - b).map((n) => `<option value="${n}" ${state.inst?.months === n ? 'selected' : ''}>${n} bulan</option>`).join('')}
+        </select>
+        <div id="f-inst-more" class="hidden">
+          <label for="f-inst-first" style="margin-top:10px">Cicilan pertama masuk tagihan</label>
+          <select id="f-inst-first" class="input"></select>
+          <div class="hint" id="f-inst-hint"></div>
+        </div>
+      </div>
       <div class="two">
         <div class="field">
           <label for="f-date">Tanggal</label>
@@ -85,7 +110,7 @@ export function openTxForm({ id, type, accountId, copy = false } = {}) {
         </div>
         <div class="field">
           <label for="f-note">Catatan</label>
-          <input id="f-note" class="input" maxlength="200" placeholder="Opsional" value="${esc(src ? src.note : '')}">
+          <input id="f-note" class="input" maxlength="200" placeholder="Opsional" value="${esc(src ? src.note : presetNote || '')}">
         </div>
       </div>
       ${isAdj ? '' : `
@@ -126,6 +151,47 @@ export function openTxForm({ id, type, accountId, copy = false } = {}) {
       $$('input[name=type]', panel).forEach((r) => r.addEventListener('change', () => { state.type = r.value; sync(); }));
       cat.addEventListener('change', () => (state.category_id = Number(cat.value) || null));
       sync();
+
+      // ---- installments (expense from a credit card only) ----
+      const instWrap = $('#f-inst-wrap', panel);
+      const instSel = $('#f-inst', panel);
+      const instFirst = $('#f-inst-first', panel);
+      const dateEl = $('#f-date', panel);
+      const accSel = $('#f-account', panel);
+      const cardOf = () => accounts.find((a) => a.id === Number(accSel.value && accSel.value));
+      let firstTouched = !!state.inst; // keep a saved first month unless the user changes the date
+      const drawInst = () => {
+        if (!instWrap) return;
+        const card = cardOf();
+        const show = state.type === 'expense' && card?.type === 'credit';
+        instWrap.classList.toggle('hidden', !show);
+        const months = Number(instSel.value);
+        $('#f-inst-more', panel).classList.toggle('hidden', !show || !months);
+        if (!show || !months) return;
+        const base = cycleOf(card, dateEl.value || todayISO());
+        const keep = firstTouched && instFirst.value ? instFirst.value : state.inst?.first_month || base;
+        const opts = [-1, 0, 1, 2].map((k) => addMonths(base, k));
+        if (!opts.includes(keep)) opts.push(keep);
+        instFirst.innerHTML = opts.sort().map((m) => {
+          const [y, mm] = m.split('-').map(Number);
+          return `<option value="${m}" ${m === keep ? 'selected' : ''}>Tagihan ${monthLabel.format(new Date(y, mm - 1, 1))}${m === base ? ' (bulan pembelian)' : ''}</option>`;
+        }).join('');
+        const amt = readAmount(amount);
+        const per = Math.floor(amt / months);
+        const last = addMonths(instFirst.value, months - 1).split('-').map(Number);
+        $('#f-inst-hint', panel).innerHTML = amt >= months
+          ? `${money(per)}/bulan × ${months}${amt - per * months ? ` (cicilan terakhir ${money(amt - per * (months - 1))})` : ''} · lunas tagihan ${monthLabel.format(new Date(last[0], last[1] - 1, 1))}.<br>Pengeluaran tetap dicatat penuh di tanggal pembelian; limit terpakai berkurang tiap cicilan dibayar.`
+          : 'Isi jumlah terlebih dahulu.';
+      };
+      if (instWrap) {
+        instSel.addEventListener('change', drawInst);
+        instFirst.addEventListener('change', () => { firstTouched = true; drawInst(); });
+        dateEl.addEventListener('change', () => { firstTouched = false; state.inst = null; drawInst(); });
+        accSel.addEventListener('change', drawInst);
+        amount.addEventListener('input', drawInst);
+        $$('input[name=type]', panel).forEach((r) => r.addEventListener('change', drawInst));
+        drawInst();
+      }
 
       // ---- tags ----
       const tagInput = $('#f-tag', panel);
@@ -187,7 +253,13 @@ export function openTxForm({ id, type, accountId, copy = false } = {}) {
           date: $('#f-date', panel).value,
           note: $('#f-note', panel).value.trim(),
           tags: isAdj ? undefined : state.tags,
+          installment: undefined,
         };
+        if (instWrap) {
+          const months = Number(instSel.value);
+          const onCard = data.type === 'expense' && cardOf()?.type === 'credit';
+          data.installment = onCard && months ? { months, first_month: instFirst.value } : null;
+        }
         const ok = await attempt(async () => {
           await saveTransaction(data);
           if (!t) await setMeta('last_account_id', data.account_id);

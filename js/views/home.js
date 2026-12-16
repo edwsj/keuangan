@@ -9,6 +9,8 @@ import { budgetRow, daysLeftIn } from './budgets.js';
 import { recurringRow, openRecurringAction } from './recurring.js';
 import { listGoals } from '../goals.js';
 import { goalCard } from './goals.js';
+import { billsDue, installmentsThisCycle } from '../credit.js';
+import { fmtDate } from '../ui.js';
 
 const TOP_N = 5;
 
@@ -52,6 +54,10 @@ export function render() {
   const soon = upcoming(7);
   const goals = listGoals().filter((g) => !g.done).slice(0, 3);
   const due = backupDue();
+  const bills = billsDue(7);
+  const instCards = installmentsThisCycle();
+  const instTotal = instCards.reduce((x, c) => x + c.installmentsNext, 0);
+  const billWhen = (b) => (b.daysLeft < 0 ? `⛔ Terlambat ${-b.daysLeft} hari` : b.daysLeft === 0 ? '⚠️ Jatuh tempo hari ini' : `⚠️ ${b.daysLeft} hari lagi`);
 
   return {
     title: 'Keuangan',
@@ -77,6 +83,27 @@ export function render() {
         ${s.expense ? `<div class="delta">Rata-rata harian <b class="num">${money(dailyAvg, { hidden })}</b> · perkiraan <b class="num">${money(projected, { hidden })}</b> untuk periode ini.</div>` : ''}
         ${delta && !hidden ? `<div class="delta">${delta}</div>` : ''}
       </div>
+
+      ${bills.length || instTotal ? `
+        <div class="card" style="padding:0">
+          <div class="card-title" style="padding:14px 16px 0"><span>Kartu kredit</span></div>
+          <div class="list flat">
+            ${bills.map((c) => `
+              <a class="row cc-plan" href="#/account/${c.acc.id}">
+                <div class="ic" style="--c:${esc(c.acc.color)}">${esc(c.acc.icon)}</div>
+                <div class="main"><div class="t">Tagihan ${esc(c.acc.name)}</div>
+                  <div class="s"><span class="${c.bill.daysLeft < 0 ? 'expense' : ''}">${billWhen(c.bill)}</span> · jatuh tempo ${esc(fmtDate(c.bill.due))}</div></div>
+                <div class="amt num expense">${money(c.bill.remaining, { hidden })}</div>
+              </a>`).join('')}
+            ${instTotal ? `
+              <div class="row static cc-plan">
+                <div class="ic">💳</div>
+                <div class="main"><div class="t">Cicilan berikutnya</div>
+                  <div class="s">${instCards.map((c) => esc(c.acc.name)).join(', ')} · ${instCards.reduce((x, c) => x + c.active.filter((p) => p.nextAmount).length, 0)} cicilan</div></div>
+                <div class="amt num">${money(instTotal, { hidden })}</div>
+              </div>` : ''}
+          </div>
+        </div>` : ''}
 
       ${soon.length ? `
         <div class="card" style="padding:0">

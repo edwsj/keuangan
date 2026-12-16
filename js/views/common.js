@@ -33,7 +33,7 @@ export function txRow(t, { accountId, showDate = false } = {}) {
   return `
     <button class="row" data-tx="${t.id}">
       <div class="ic" style="--c:${esc(color)}">${esc(icon)}</div>
-      <div class="main"><div class="t">${esc(title)}</div><div class="s">${esc(date + sub)}</div>${t.tags?.length ? `<div class="tags">${t.tags.map((g) => `<span class="tag">#${esc(g)}</span>`).join('')}</div>` : ''}</div>
+      <div class="main"><div class="t">${esc(title)}</div><div class="s">${esc(date + sub)}</div>${t.tags?.length || t.inst_months ? `<div class="tags">${t.inst_months ? `<span class="tag inst">💳 Cicilan ${t.inst_months}×</span>` : ''}${(t.tags || []).map((g) => `<span class="tag">#${esc(g)}</span>`).join('')}</div>` : ''}</div>
       <div class="amt num ${cls}">${money(amount, { signed: cls === 'income' })}</div>
     </button>`;
 }

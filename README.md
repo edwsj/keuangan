@@ -16,6 +16,7 @@ Dibuat dengan HTML, JavaScript (tanpa framework) dan SQLite (sql.js / WebAssembl
 | Riwayat | Melihat, menyaring, dan mencari transaksi per periode | Menu bawah **Riwayat** |
 | Kalender pengeluaran | Melihat pengeluaran per hari dalam bentuk kalender | **Riwayat → 📅** |
 | Akun | Mengelola dompet, rekening bank, dompet digital, kartu kredit, investasi | **Lainnya → Akun** |
+| Kartu kredit | Limit & sisa limit, tagihan per siklus, pengingat jatuh tempo, cicilan | Halaman akun Kartu Kredit |
 | Kategori | Mengelompokkan pemasukan dan pengeluaran (2 tingkat) | **Lainnya → Kategori** |
 | Tag | Label bebas lintas kategori, mis. satu liburan atau proyek | Formulir transaksi; **Lainnya → Tag** |
 | Anggaran | Membatasi pengeluaran per kategori atau secara keseluruhan | **Lainnya → Anggaran** |
@@ -35,6 +36,7 @@ Fungsi utama: melihat kondisi keuangan secara cepat tanpa membuka banyak halaman
 - **Total saldo** semua akun yang dihitung di total. Tombol **Sembunyikan** menutup semua nominal, berguna saat ada orang lain di dekat Anda.
 - **Pemasukan, pengeluaran, dan selisih** periode berjalan.
 - **Rata-rata harian dan perkiraan** pengeluaran sampai akhir periode, plus perbandingan dengan titik yang sama di periode lalu (misalnya "▲ 12% lebih banyak").
+- **Kartu kredit:** tagihan yang jatuh tempo dalam 7 hari atau terlambat, dan cicilan di tagihan berikutnya.
 - **Akan datang (7 hari):** transaksi rutin yang jatuh tempo, siap dikonfirmasi.
 - **Anggaran:** 4 anggaran dengan pemakaian tertinggi.
 - **Target tabungan:** 3 target yang belum tercapai.
@@ -84,6 +86,26 @@ Fungsi utama: mencatat di mana uang Anda berada.
 - **Sesuaikan saldo:** isi saldo sebenarnya (misalnya dari aplikasi bank), selisihnya dicatat otomatis sebagai penyesuaian.
 - Halaman detail akun menampilkan saldo dan semua transaksi akun tersebut.
 - Akun yang sudah punya transaksi, transaksi rutin, atau target tabungan tidak bisa dihapus (gunakan arsip).
+
+### Kartu kredit
+
+Fungsi utama: memantau limit, tagihan per siklus, jatuh tempo, dan cicilan kartu kredit.
+
+- **Pengaturan kartu** (✏️ di halaman akun berjenis Kartu Kredit): **limit kredit**, **tanggal cetak tagihan**, dan **tanggal jatuh tempo** (lihat lembar tagihan kartu). Semuanya opsional.
+- **Saldo kartu** = hutang ke bank (angka negatif). Belanja dicatat sebagai **pengeluaran** dari kartu; pembayaran tagihan dicatat sebagai **transfer** dari rekening ke kartu.
+- **Limit:** limit, terpakai, **sisa limit**, dan persentase pemakaian (kuning mulai 80%, merah bila terlampaui). Sisa pokok cicilan ikut mengurangi limit, seperti di bank.
+- **Tagihan** (perlu tanggal cetak): periode tagihan terakhir, total tagihan, sudah dibayar, **sisa tagihan**, jatuh tempo, dan statusnya (Lunas / X hari lagi / Terlambat). Tombol **💸 Bayar tagihan** membuka formulir transfer yang sudah terisi sisa tagihan.
+  - Total tagihan = hutang pada tanggal cetak, dikurangi sisa pokok cicilan yang belum ditagih.
+  - Sudah dibayar = transfer masuk dan pengembalian dana ke kartu setelah tanggal cetak.
+- **Pengingat di Beranda:** kartu **Kartu kredit** muncul bila sisa tagihan jatuh tempo dalam 7 hari atau sudah terlambat, beserta total cicilan di tagihan berikutnya.
+
+**Cicilan**
+
+- Saat mencatat (atau mengubah) pengeluaran dari kartu kredit, pilih **💳 Cicilan**: 3/6/12/18/24/36 bulan, lalu **tagihan tempat cicilan pertama masuk** (bawaan: tagihan bulan pembelian, menurut tanggal cetak).
+- Cicilan per bulan = total transaksi ÷ tenor (selisih pembulatan masuk ke cicilan terakhir). Bila ada bunga/biaya, masukkan ke total transaksinya.
+- **Pengeluaran tetap dicatat penuh** di tanggal pembelian (laporan dan anggaran bulan itu). Cicilan hanya mengatur berapa yang masuk ke setiap tagihan.
+- Halaman kartu menampilkan **Cicilan aktif** (cicilan ke-berapa, nominal per bulan, sisa pokok) dan **Cicilan selesai**. Ketuk untuk melihat jadwal lengkap per bulan, **pelunasan dipercepat** (sisa pokok masuk ke tagihan berikutnya), membatalkan pelunasan, atau **membatalkan cicilan** (transaksi dianggap dibayar penuh).
+- Transaksi cicilan ditandai **💳 Cicilan N×** di daftar transaksi.
 
 ### Kategori
 
@@ -234,6 +256,7 @@ js/repo.js              Akses data & ringkasan
 js/ui.js                Format angka/tanggal, formulir, dialog, notifikasi
 js/plan.js              Anggaran & jadwal transaksi rutin
 js/goals.js             Target tabungan
+js/credit.js            Kartu kredit: siklus tagihan, limit, jadwal cicilan
 js/tags.js              Tag: daftar, ganti nama/gabung, hapus, laporan per tag
 js/theme.js             Tema terang/gelap (dimuat sebelum tampilan agar tidak berkedip)
 js/lock.js              Kunci aplikasi: hash PIN, papan PIN, layar kunci, sidik jari
