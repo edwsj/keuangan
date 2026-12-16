@@ -104,6 +104,19 @@ function openAdjust(a) {
 export function openAccountForm(a = null) {
   const v = a || { name: '', type: 'bank', opening_balance: 0, color: '#257de0', icon: '🏦', include_in_total: 1, archived: 0, credit_limit: 0, statement_day: null, due_day: null };
   const dayOptions = (sel) => '<option value="">—</option>' + Array.from({ length: 31 }, (_, i) => i + 1).map((d) => `<option value="${d}" ${d === sel ? 'selected' : ''}>${d}</option>`).join('');
+  // Shared limit: cards that can be a parent (credit, active, not themselves in another group).
+  const allAccounts = listAccounts({ includeArchived: true });
+  const children = a ? allAccounts.filter((x) => x.limit_parent_id === a.id && x.type === 'credit') : [];
+  const parents = allAccounts.filter((x) => x.type === 'credit' && !x.archived && !x.limit_parent_id && x.id !== a?.id);
+  const parentRow = children.length
+    ? `<div class="hint" style="margin:-4px 0 12px">🔗 Kartu ini induk limit gabungan untuk: <b>${children.map((c) => esc(c.name)).join(', ')}</b>. Isi total limit gabungan di kolom limit di bawah.</div>`
+    : parents.length ? `
+        <div class="field"><label for="a-parent">Limit gabungan dengan</label>
+          <select id="a-parent" class="input">
+            <option value="">— Tidak (limit sendiri)</option>
+            ${parents.map((p) => `<option value="${p.id}" ${p.id === v.limit_parent_id ? 'selected' : ''}>${esc(p.icon)} ${esc(p.name)}${p.credit_limit ? ` (limit ${money(p.credit_limit)})` : ''}</option>`).join('')}
+          </select>
+          <div class="hint">Pilih bila beberapa kartu dari bank yang sama memakai satu limit. Isi total limit di kartu induk.</div></div>` : '';
   openSheet(a ? 'Ubah akun' : 'Akun baru', `
     <form id="accf" autocomplete="off">
       <div class="field"><label for="a-name">Nama</label>
@@ -114,9 +127,10 @@ export function openAccountForm(a = null) {
         <input id="a-open" class="input num" inputmode="text" value="${amountValue(v.opening_balance)}" placeholder="0">
         <div class="hint">Saldo sebelum transaksi pertama yang dicatat. Untuk kartu kredit, isi hutang sebagai angka negatif.</div></div>
       <div id="a-credit">
-        <div class="field"><label for="a-limit">Limit kredit (Rp)</label>
+        ${parentRow}
+        <div class="field"><label for="a-limit" id="a-limit-lbl">Limit kredit (Rp)</label>
           <input id="a-limit" class="input num" inputmode="numeric" value="${amountValue(v.credit_limit || 0)}" placeholder="0">
-          <div class="hint">Untuk menghitung sisa limit. Kosongkan jika tidak perlu.</div></div>
+          <div class="hint" id="a-limit-hint">Untuk menghitung sisa limit. Kosongkan jika tidak perlu.</div></div>
         <div class="two">
           <div class="field"><label for="a-stmt">Tanggal cetak tagihan</label><select id="a-stmt" class="input">${dayOptions(v.statement_day)}</select></div>
           <div class="field"><label for="a-due">Tanggal jatuh tempo</label><select id="a-due" class="input">${dayOptions(v.due_day)}</select></div>
@@ -138,7 +152,16 @@ export function openAccountForm(a = null) {
       const typeSel = $('#a-type', panel);
       const limit = $('#a-limit', panel);
       bindAmount(limit);
-      const syncCredit = () => $('#a-credit', panel).classList.toggle('hidden', typeSel.value !== 'credit');
+      const parentSel = $('#a-parent', panel);
+      const syncCredit = () => {
+        $('#a-credit', panel).classList.toggle('hidden', typeSel.value !== 'credit');
+        const inGroup = !!parentSel?.value;
+        $('#a-limit-lbl', panel).textContent = inGroup ? 'Batas kartu ini (Rp, opsional)' : children.length ? 'Limit gabungan (Rp)' : 'Limit kredit (Rp)';
+        $('#a-limit-hint', panel).textContent = inGroup
+          ? 'Maksimal pemakaian kartu ini di dalam limit gabungan. Kosongkan bila tidak ada batas khusus.'
+          : 'Untuk menghitung sisa limit. Kosongkan jika tidak perlu.';
+      };
+      parentSel && (parentSel.onchange = syncCredit);
       syncCredit();
       typeSel.onchange = () => {
         syncCredit();
@@ -161,6 +184,7 @@ export function openAccountForm(a = null) {
           credit_limit: readAmount(limit),
           statement_day: Number($('#a-stmt', panel).value) || null,
           due_day: Number($('#a-due', panel).value) || null,
+          limit_parent_id: parentSel ? Number(parentSel.value) || null : a?.limit_parent_id || null,
         };
         let newId;
         const ok = await attempt(async () => {

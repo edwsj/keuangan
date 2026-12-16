@@ -415,3 +415,4 @@ a.icon-btn { display: inline-grid; place-items: center; text-decoration: none; }
 .pill:not(.warn):not(.ok):not(.bad) { background: var(--surface-2); color: var(--text-2); }
 .cc-bill { display: flex; align-items: center; gap: 10px; }
 .cc-plan .s { white-space: normal; }
+.kv.sub-kv { padding-left: 12px; font-size: 13px; color: var(--text-2); }

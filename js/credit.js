@@ -70,13 +70,54 @@ function plansFor(acc) {
 const unbilledAt = (plans, S) =>
   plans.filter((p) => p.tx_date <= S).reduce((s, p) => s + p.items.filter((it) => it.billedOn > S).reduce((a, it) => a + it.amount, 0), 0);
 
+/**
+ * Shared-limit group this card belongs to, or null when it uses its own limit.
+ * The root (parent) card holds the group limit; members point to it with limit_parent_id and may
+ * have their own cap (credit_limit). A parent that is gone, archived, not a card, or itself a member
+ * is ignored, so the card falls back to its own limit.
+ */
+export function limitGroup(acc) {
+  let root = acc;
+  if (acc.limit_parent_id) {
+    const p = getAccount(acc.limit_parent_id);
+    root = p && p.type === 'credit' && !p.archived && !p.limit_parent_id ? p : null;
+    if (!root) return null;
+  }
+  const kids = all(`SELECT id FROM accounts WHERE limit_parent_id = ? AND type = 'credit'`, [root.id]).map((r) => getAccount(r.id));
+  if (!kids.length) return null;
+  const members = [root, ...kids].map((m) => ({ id: m.id, name: m.name, icon: m.icon, used: Math.max(0, -m.balance), cap: m.id === root.id ? 0 : m.credit_limit || 0 }));
+  const principal = [root, ...kids].reduce((s, m) => s + plansFor(m).reduce((x, p) => x + p.items.filter((it) => it.billedOn > todayISO()).reduce((y, it) => y + it.amount, 0), 0), 0);
+  return {
+    root: { id: root.id, name: root.name },
+    isRoot: root.id === acc.id,
+    limit: root.credit_limit || 0,
+    used: members.reduce((s, m) => s + m.used, 0),
+    cap: root.id === acc.id ? 0 : acc.credit_limit || 0,
+    members,
+    principal,
+  };
+}
+
 /** Everything the card page and Home need. */
 export function creditStatus(accOrId, today = todayISO()) {
   const acc = typeof accOrId === 'object' ? accOrId : getAccount(accOrId);
   if (!acc || acc.type !== 'credit') return null;
   const plans = plansFor(acc);
   const used = Math.max(0, -acc.balance);
-  const limit = acc.credit_limit || 0;
+  const group = limitGroup(acc);
+  let limit, available, pct;
+  if (group) {
+    const groupAvail = group.limit - group.used;
+    const capAvail = group.cap ? group.cap - used : Infinity;
+    limit = group.limit;
+    // Parent without a limit yet: only the card's own cap (if any) applies.
+    available = group.limit ? Math.min(groupAvail, capAvail) : group.cap ? capAvail : null;
+    pct = Math.max(group.limit ? group.used / group.limit : 0, group.cap ? used / group.cap : 0);
+  } else {
+    limit = acc.credit_limit || 0;
+    available = limit ? limit - used : null;
+    pct = limit ? used / limit : 0;
+  }
 
   const nextS = statementDateOf(acc, cycleOf(acc, today));
   const active = [], finished = [];
@@ -117,9 +158,7 @@ export function creditStatus(accOrId, today = todayISO()) {
   }
 
   return {
-    acc, limit, used,
-    available: limit ? limit - used : null,
-    pct: limit ? used / limit : 0,
+    acc, limit, used, available, pct, group,
     active, finished,
     nextStatement: nextS,
     installmentsNext: active.reduce((s, p) => s + p.nextAmount, 0),

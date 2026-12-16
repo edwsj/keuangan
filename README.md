@@ -16,7 +16,7 @@ Dibuat dengan HTML, JavaScript (tanpa framework) dan SQLite (sql.js / WebAssembl
 | Riwayat | Melihat, menyaring, dan mencari transaksi per periode | Menu bawah **Riwayat** |
 | Kalender pengeluaran | Melihat pengeluaran per hari dalam bentuk kalender | **Riwayat → 📅** |
 | Akun | Mengelola dompet, rekening bank, dompet digital, kartu kredit, investasi | **Lainnya → Akun** |
-| Kartu kredit | Limit & sisa limit, tagihan per siklus, pengingat jatuh tempo, cicilan | Halaman akun Kartu Kredit |
+| Kartu kredit | Limit & sisa limit (termasuk limit gabungan), tagihan per siklus, pengingat jatuh tempo, cicilan | Halaman akun Kartu Kredit |
 | Kategori | Mengelompokkan pemasukan dan pengeluaran (2 tingkat) | **Lainnya → Kategori** |
 | Tag | Label bebas lintas kategori, mis. satu liburan atau proyek | Formulir transaksi; **Lainnya → Tag** |
 | Anggaran | Membatasi pengeluaran per kategori atau secara keseluruhan | **Lainnya → Anggaran** |
@@ -94,6 +94,10 @@ Fungsi utama: memantau limit, tagihan per siklus, jatuh tempo, dan cicilan kartu
 - **Pengaturan kartu** (✏️ di halaman akun berjenis Kartu Kredit): **limit kredit**, **tanggal cetak tagihan**, dan **tanggal jatuh tempo** (lihat lembar tagihan kartu). Semuanya opsional.
 - **Saldo kartu** = hutang ke bank (angka negatif). Belanja dicatat sebagai **pengeluaran** dari kartu; pembayaran tagihan dicatat sebagai **transfer** dari rekening ke kartu.
 - **Limit:** limit, terpakai, **sisa limit**, dan persentase pemakaian (kuning mulai 80%, merah bila terlampaui). Sisa pokok cicilan ikut mengurangi limit, seperti di bank.
+- **Limit gabungan** (beberapa kartu dari bank yang sama memakai satu limit, tagihan tetap per kartu): isi total limit di **kartu induk**, lalu di kartu lain pilih **Limit gabungan dengan → kartu induk**. Di kartu anggota, kolom limit menjadi **batas kartu ini** (opsional), mis. total 20 jt dan kartu B maksimal 8 jt.
+  - Sisa limit kartu induk = limit gabungan − terpakai semua kartu.
+  - Sisa limit kartu anggota = yang lebih kecil antara sisa batas kartunya dan sisa limit gabungan.
+  - Halaman kartu menampilkan rincian pemakaian per kartu. Bila kartu induk diarsipkan atau dihapus, kartu anggota kembali memakai limitnya sendiri.
 - **Tagihan** (perlu tanggal cetak): periode tagihan terakhir, total tagihan, sudah dibayar, **sisa tagihan**, jatuh tempo, dan statusnya (Lunas / X hari lagi / Terlambat). Tombol **💸 Bayar tagihan** membuka formulir transfer yang sudah terisi sisa tagihan.
   - Total tagihan = hutang pada tanggal cetak, dikurangi sisa pokok cicilan yang belum ditagih.
   - Sudah dibayar = transfer masuk dan pengembalian dana ke kartu setelah tanggal cetak.

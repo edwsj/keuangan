@@ -186,6 +186,11 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   `,
+  // v7: shared credit limit. A card with limit_parent_id uses the parent card's credit_limit as
+  // the group limit; its own credit_limit then becomes an optional per-card cap inside that group.
+  `
+  ALTER TABLE accounts ADD COLUMN limit_parent_id INTEGER REFERENCES accounts(id);
+  `,
 ];
 
 function schemaVersion(d) {

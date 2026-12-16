@@ -25,10 +25,27 @@ function dueText(b) {
 export function creditSection(a) {
   const s = creditStatus(a);
   const pct = Math.round(s.pct * 100);
-  const st = s.limit && s.used > s.limit ? 'over' : pct >= 80 ? 'warning' : '';
+  const st = s.pct > 1 || (s.available !== null && s.available < 0) ? 'over' : pct >= 80 ? 'warning' : '';
   const b = s.bill;
+  const g = s.group;
 
-  const limitCard = s.limit ? `
+  const groupCard = g && (g.limit || g.cap) ? `
+    <div class="card">
+      <div class="card-title"><span>🔗 Limit gabungan</span><span class="muted small">${pct}% terpakai</span></div>
+      <div class="meter ${st}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Limit ${pct}% terpakai"><div style="width:${Math.min(100, s.pct * 100)}%"></div></div>
+      ${g.limit ? `
+        <div class="kv" style="margin-top:10px"><span class="k">Limit gabungan</span><span class="num">${money(g.limit)}</span></div>
+        <div class="kv"><span class="k">Terpakai semua kartu</span><span class="num expense">${money(g.used)}</span></div>
+        ${g.members.map((m) => `<div class="kv sub-kv"><span class="k">${esc(m.icon)} ${esc(m.name)}${m.id === g.root.id ? ' (induk)' : ''}${m.cap ? ` · batas ${money(m.cap)}` : ''}</span><span class="num">${money(m.used)}</span></div>`).join('')}
+        <div class="kv"><span class="k">Sisa limit gabungan</span><span class="num ${g.limit - g.used < 0 ? 'expense' : ''}">${money(g.limit - g.used)}</span></div>` : '<div class="hint" style="margin-top:8px">Isi limit gabungan di kartu induk untuk menghitung sisa limit.</div>'}
+      ${g.cap ? `<div class="kv"><span class="k">Batas kartu ini</span><span class="num">${money(g.cap)} · sisa ${money(g.cap - s.used)}</span></div>` : ''}
+      ${s.available !== null ? `<div class="kv"><b>Sisa limit kartu ini</b><b class="num ${s.available < 0 ? 'expense' : ''}">${money(s.available)}</b></div>` : ''}
+      ${g.cap && g.limit && g.limit - g.used < g.cap - s.used ? '<div class="hint">Sisa limit kartu ini dibatasi oleh sisa limit gabungan.</div>' : g.cap && g.limit ? '<div class="hint">Sisa limit kartu ini dibatasi oleh batas kartunya.</div>' : ''}
+      ${g.principal ? `<div class="hint">Terpakai termasuk sisa pokok cicilan semua kartu ${money(g.principal)}.</div>` : ''}
+      ${g.isRoot ? '' : `<a class="btn small" href="#/account/${g.root.id}" style="margin-top:8px">Buka kartu induk ›</a>`}
+    </div>` : '';
+
+  const limitCard = g ? groupCard : s.limit ? `
     <div class="card">
       <div class="card-title"><span>Limit</span><span class="muted small">${pct}% terpakai</span></div>
       <div class="meter ${st}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Limit ${pct}% terpakai"><div style="width:${Math.min(100, s.pct * 100)}%"></div></div>

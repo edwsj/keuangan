@@ -78,19 +78,33 @@ export function saveAccount(a) {
   const day = (d) => (isCredit && Number(d) >= 1 && Number(d) <= 31 ? Number(d) : null);
   const limit = isCredit ? Number(a.credit_limit) || 0 : 0;
   if (limit < 0) throw new Error('Limit tidak boleh negatif.');
-  const credit = [limit, day(a.statement_day), day(a.due_day)];
+  // Shared limit: this card joins the parent card's limit; its own limit becomes a per-card cap.
+  const parentId = isCredit && Number(a.limit_parent_id) ? Number(a.limit_parent_id) : null;
+  if (parentId) {
+    if (parentId === a.id) throw new Error('Kartu tidak bisa menjadi induk limitnya sendiri.');
+    const p = get('SELECT type, limit_parent_id, credit_limit FROM accounts WHERE id = ?', [parentId]);
+    if (!p || p.type !== 'credit') throw new Error('Kartu induk harus berjenis Kartu Kredit.');
+    if (p.limit_parent_id) throw new Error('Kartu induk itu sendiri ikut limit gabungan kartu lain. Pilih kartu induknya.');
+    if (a.id && scalar('SELECT COUNT(*) FROM accounts WHERE limit_parent_id = ?', [a.id])) {
+      throw new Error('Kartu ini sudah menjadi induk limit gabungan untuk kartu lain.');
+    }
+    if (p.credit_limit > 0 && limit > p.credit_limit) {
+      throw new Error(`Batas kartu ini tidak boleh lebih besar dari limit gabungan (Rp ${p.credit_limit.toLocaleString('id-ID')}).`);
+    }
+  }
+  const credit = [limit, day(a.statement_day), day(a.due_day), parentId];
   return write(({ run, lastId }) => {
     if (a.id) {
       run(
         `UPDATE accounts SET name=?, type=?, opening_balance=?, color=?, icon=?, include_in_total=?, archived=?,
-           credit_limit=?, statement_day=?, due_day=?, updated_at=datetime('now') WHERE id=?`,
+           credit_limit=?, statement_day=?, due_day=?, limit_parent_id=?, updated_at=datetime('now') WHERE id=?`,
         [a.name, a.type, a.opening_balance, a.color, a.icon, a.include_in_total ? 1 : 0, a.archived ? 1 : 0, ...credit, a.id]
       );
       return a.id;
     }
     const order = scalar('SELECT COALESCE(MAX(sort_order), 0) + 1 FROM accounts');
     run(
-      'INSERT INTO accounts (name, type, opening_balance, color, icon, include_in_total, sort_order, credit_limit, statement_day, due_day) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      'INSERT INTO accounts (name, type, opening_balance, color, icon, include_in_total, sort_order, credit_limit, statement_day, due_day, limit_parent_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
       [a.name, a.type, a.opening_balance, a.color, a.icon, a.include_in_total ? 1 : 0, order, ...credit]
     );
     return lastId();
@@ -105,7 +119,10 @@ export function deleteAccount(id) {
   if (scalar('SELECT COUNT(*) FROM goals WHERE account_id = ?', [id])) {
     throw new Error('Akun ini terhubung ke target tabungan. Lepaskan dulu tautannya.');
   }
-  return write(({ run }) => run('DELETE FROM accounts WHERE id = ?', [id]));
+  return write(({ run }) => {
+    run('UPDATE accounts SET limit_parent_id = NULL WHERE limit_parent_id = ?', [id]);
+    run('DELETE FROM accounts WHERE id = ?', [id]);
+  });
 }
 /** Record an adjustment so the account balance equals `actual`. */
 export function adjustBalance(accountId, actual, note = 'Penyesuaian saldo') {
