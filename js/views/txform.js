@@ -1,6 +1,7 @@
 // Add / edit transaction sheet.
 import { $, $$, esc, openSheet, closeSheet, bindAmount, readAmount, amountValue, attempt, confirmDialog, money } from '../ui.js';
-import { listAccounts, categoryTree, getTransaction, saveTransaction, deleteTransaction, todayISO } from '../repo.js';
+import { listAccounts, categoryTree, getTransaction, saveTransaction, deleteTransaction, todayISO, cleanTagName } from '../repo.js';
+import { listTags } from '../tags.js';
 import { getMeta, setMeta } from '../db.js';
 import { changed, TYPE_LABELS } from './common.js';
 
@@ -17,15 +18,17 @@ export function categoryOptions(kind, selected) {
 }
 
 /**
- * openTxForm({ id }) to edit, or openTxForm({ type, accountId }) to add.
+ * openTxForm({ id }) to edit, openTxForm({ type, accountId }) to add,
+ * or openTxForm({ id, copy: true }) to add a new one prefilled from an existing one (date = today).
  * Adjustments are edited here too (amount + date + note only).
  */
-export function openTxForm({ id, type, accountId } = {}) {
-  const t = id ? getTransaction(id) : null;
+export function openTxForm({ id, type, accountId, copy = false } = {}) {
+  const src = id ? getTransaction(id) : null; // values to prefill
+  const t = copy ? null : src; // the transaction being edited, if any
   const accounts = listAccounts();
   // Keep an archived account selectable when editing an old transaction.
-  if (t) {
-    for (const aid of [t.account_id, t.to_account_id]) {
+  if (src) {
+    for (const aid of [src.account_id, src.to_account_id]) {
       if (aid && !accounts.some((a) => a.id === aid)) {
         accounts.push(...listAccounts({ includeArchived: true }).filter((a) => a.id === aid));
       }
@@ -39,10 +42,11 @@ export function openTxForm({ id, type, accountId } = {}) {
   const lastAcc = Number(getMeta('last_account_id', 0));
   const defaultAcc = accountId || (accounts.some((a) => a.id === lastAcc) ? lastAcc : accounts[0].id);
   const state = {
-    type: t ? t.type : type || 'expense',
-    account_id: t ? t.account_id : defaultAcc,
-    to_account_id: t ? t.to_account_id : accounts.find((a) => a.id !== defaultAcc)?.id,
-    category_id: t ? t.category_id : null,
+    type: src ? src.type : type || 'expense',
+    account_id: src ? src.account_id : defaultAcc,
+    to_account_id: src?.to_account_id || accounts.find((a) => a.id !== (src ? src.account_id : defaultAcc))?.id,
+    category_id: src ? src.category_id : null,
+    tags: src ? [...src.tags] : [],
   };
   const isAdj = state.type === 'adjustment';
 
@@ -55,7 +59,7 @@ export function openTxForm({ id, type, accountId } = {}) {
       </div>`}
       <div class="field">
         <label for="f-amount">Jumlah (Rp)${isAdj ? ' — negatif untuk mengurangi' : ''}</label>
-        <input id="f-amount" class="input amount num" inputmode="${isAdj ? 'text' : 'numeric'}" placeholder="0" value="${amountValue(t ? t.amount : 0)}" required>
+        <input id="f-amount" class="input amount num" inputmode="${isAdj ? 'text' : 'numeric'}" placeholder="0" value="${amountValue(src ? src.amount : 0)}" required>
       </div>
       <div class="field">
         <label for="f-account" id="lbl-account">Akun</label>
@@ -67,7 +71,7 @@ export function openTxForm({ id, type, accountId } = {}) {
       </div>
       <div class="field" data-for="transfer">
         <label for="f-fee">Biaya transfer (opsional)</label>
-        <input id="f-fee" class="input num" inputmode="numeric" placeholder="0" value="${amountValue(t ? t.fee : 0)}">
+        <input id="f-fee" class="input num" inputmode="numeric" placeholder="0" value="${amountValue(src ? src.fee : 0)}">
         <div class="hint">Dibebankan ke akun asal dan dihitung sebagai pengeluaran.</div>
       </div>
       <div class="field" data-for="income expense">
@@ -81,16 +85,26 @@ export function openTxForm({ id, type, accountId } = {}) {
         </div>
         <div class="field">
           <label for="f-note">Catatan</label>
-          <input id="f-note" class="input" maxlength="200" placeholder="Opsional" value="${esc(t ? t.note : '')}">
+          <input id="f-note" class="input" maxlength="200" placeholder="Opsional" value="${esc(src ? src.note : '')}">
         </div>
       </div>
+      ${isAdj ? '' : `
+      <div class="field">
+        <label for="f-tag">Tag <span class="muted small">(opsional, mis. liburan-bali)</span></label>
+        <div class="tag-box" id="f-tagbox">
+          <span id="f-chips"></span>
+          <input id="f-tag" maxlength="30" placeholder="Tambah tag…" enterkeyhint="done" autocomplete="off" autocapitalize="none">
+        </div>
+        <div class="tag-suggest" id="f-suggest"></div>
+      </div>`}
       <div class="btn-row">
         ${t ? '<button type="button" class="btn danger" id="f-del">Hapus</button>' : ''}
+        ${t && !isAdj ? '<button type="button" class="btn" id="f-copy">📄 Salin</button>' : ''}
         <button type="submit" class="btn primary">${t ? 'Simpan' : 'Tambah'}</button>
       </div>
     </form>`;
 
-  const title = t ? (isAdj ? 'Ubah penyesuaian' : 'Ubah transaksi') : 'Transaksi baru';
+  const title = t ? (isAdj ? 'Ubah penyesuaian' : 'Ubah transaksi') : copy ? 'Salin transaksi' : 'Transaksi baru';
   openSheet(title, html, {
     onMount(panel) {
       const form = $('#txf', panel);
@@ -112,10 +126,56 @@ export function openTxForm({ id, type, accountId } = {}) {
       $$('input[name=type]', panel).forEach((r) => r.addEventListener('change', () => { state.type = r.value; sync(); }));
       cat.addEventListener('change', () => (state.category_id = Number(cat.value) || null));
       sync();
-      if (!t) setTimeout(() => amount.focus(), 250);
+
+      // ---- tags ----
+      const tagInput = $('#f-tag', panel);
+      const knownTags = isAdj ? [] : listTags().map((g) => g.name);
+      const has = (n) => state.tags.some((x) => x.toLowerCase() === n.toLowerCase());
+      const addTag = (raw) => {
+        const n = cleanTagName(raw);
+        if (!n || has(n)) return;
+        // Reuse the existing spelling of a known tag.
+        state.tags.push(knownTags.find((k) => k.toLowerCase() === n.toLowerCase()) || n);
+      };
+      const drawTags = () => {
+        if (!tagInput) return;
+        $('#f-chips', panel).innerHTML = state.tags.map((n, i) =>
+          `<button type="button" class="tag-chip on" data-rm="${i}" aria-label="Hapus tag ${esc(n)}">#${esc(n)} ✕</button>`).join('');
+        const q = cleanTagName(tagInput.value).toLowerCase();
+        const sug = knownTags.filter((k) => !has(k) && (!q || k.toLowerCase().includes(q))).slice(0, 8);
+        $('#f-suggest', panel).innerHTML = sug.map((k) => `<button type="button" class="tag-chip" data-add="${esc(k)}">#${esc(k)}</button>`).join('');
+      };
+      const commitInput = () => {
+        if (!tagInput || !tagInput.value.trim()) return false;
+        tagInput.value.split(',').forEach(addTag);
+        tagInput.value = '';
+        drawTags();
+        return true;
+      };
+      if (tagInput) {
+        tagInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ',') {
+            if (commitInput() || e.key === ',') e.preventDefault();
+          } else if (e.key === 'Backspace' && !tagInput.value && state.tags.length) {
+            state.tags.pop(); drawTags();
+          }
+        });
+        tagInput.addEventListener('input', () => (tagInput.value.includes(',') ? commitInput() : drawTags()));
+        $('#f-tagbox', panel).addEventListener('click', (e) => {
+          const b = e.target.closest('[data-rm]');
+          if (b) { state.tags.splice(Number(b.dataset.rm), 1); drawTags(); } else tagInput.focus();
+        });
+        $('#f-suggest', panel).addEventListener('click', (e) => {
+          const b = e.target.closest('[data-add]');
+          if (b) { addTag(b.dataset.add); tagInput.value = ''; drawTags(); }
+        });
+        drawTags();
+      }
+      if (!t) setTimeout(() => { amount.focus(); amount.select(); }, 250);
 
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        commitInput();
         const data = {
           id: t?.id,
           type: state.type,
@@ -126,12 +186,18 @@ export function openTxForm({ id, type, accountId } = {}) {
           fee: readAmount(fee),
           date: $('#f-date', panel).value,
           note: $('#f-note', panel).value.trim(),
+          tags: isAdj ? undefined : state.tags,
         };
         const ok = await attempt(async () => {
           await saveTransaction(data);
           if (!t) await setMeta('last_account_id', data.account_id);
         }, t ? 'Tersimpan' : 'Transaksi ditambahkan');
         if (ok) { await closeSheet(); changed(); }
+      });
+
+      $('#f-copy', panel)?.addEventListener('click', async () => {
+        await closeSheet();
+        openTxForm({ id: t.id, copy: true });
       });
 
       $('#f-del', panel)?.addEventListener('click', async () => {

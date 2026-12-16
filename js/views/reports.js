@@ -6,6 +6,8 @@ import { columnChart, lineChart, tableView } from '../charts.js';
 import { budgetRow } from './budgets.js';
 import { txRow, changed, TYPE_LABELS } from './common.js';
 import { openTxForm } from './txform.js';
+import { listTags, tagReport } from '../tags.js';
+import { fmtDate } from '../ui.js';
 
 // Remembered choices per report.
 const state = {
@@ -16,12 +18,15 @@ const state = {
   trendCat: null,
   account: null,
   budgetOffset: 0,
+  tag: null,
+  tagRange: 'all',
 };
 
 const REPORTS = {
   cashflow: { icon: '📊', title: 'Arus kas', sub: 'Pemasukan vs pengeluaran per periode', render: cashflowReport },
   spending: { icon: '🍩', title: 'Pengeluaran per kategori', sub: 'Ke mana uang pergi, dan perubahannya', render: spendingReport },
   trend: { icon: '📈', title: 'Tren kategori', sub: 'Satu kategori dari waktu ke waktu', render: trendReport },
+  tags: { icon: '🔖', title: 'Per tag', sub: 'Total transaksi dengan tag tertentu', render: tagsReport },
   budget: { icon: '🎯', title: 'Anggaran vs realisasi', sub: 'Hasil setiap anggaran', render: budgetReport },
   statement: { icon: '🧾', title: 'Mutasi rekening', sub: 'Saldo awal, masuk, keluar, saldo akhir', render: statementReport },
   networth: { icon: '🏦', title: 'Kekayaan bersih', sub: 'Total saldo dari waktu ke waktu', render: networthReport },
@@ -40,10 +45,10 @@ export function render() {
   };
 }
 
-export function report([key]) {
+export function report([key], query = {}) {
   const r = REPORTS[key];
   if (!r) return { title: 'Laporan', back: '#/reports', html: '<div class="empty">Laporan tidak ditemukan.</div>' };
-  return { title: r.title, back: '#/reports', ...r.render() };
+  return { title: r.title, back: '#/reports', ...r.render(query) };
 }
 
 // ---------- shared controls ----------
@@ -190,6 +195,60 @@ function trendReport() {
   };
 }
 
+// ---------- Per tag ----------
+function tagsReport(query = {}) {
+  const tags = listTags();
+  if (!tags.length) {
+    return { html: '<div class="empty"><div class="big">🔖</div>Belum ada tag.<br>Tambahkan tag saat mencatat transaksi, misalnya <b>#liburan-bali</b>, lalu lihat totalnya di sini.</div>' };
+  }
+  if (query.tag) state.tag = Number(query.tag);
+  if (!tags.some((g) => g.id === state.tag)) state.tag = tags[0].id;
+  const tag = tags.find((g) => g.id === state.tag);
+  const range = state.tagRange === 'all' ? null : resolveRange(state.tagRange);
+  const r = tagReport(tag.id, range?.start, range?.end);
+  const max = Math.max(1, ...r.byCategory.map((c) => c.total));
+  return {
+    html: `
+      <div class="filters">
+        <select id="r-tag" class="input" aria-label="Tag">
+          ${tags.map((g) => `<option value="${g.id}" ${g.id === tag.id ? 'selected' : ''}>#${esc(g.name)} (${g.tx_count})</option>`).join('')}
+        </select>
+      </div>
+      <div class="filters">
+        <select id="r-trange" class="input" aria-label="Rentang tanggal">
+          <option value="all" ${state.tagRange === 'all' ? 'selected' : ''}>Semua waktu</option>
+          ${RANGES.map(([k, l]) => `<option value="${k}" ${state.tagRange === k ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Pengeluaran</div><div class="v num expense">${money(r.expense)}</div></div>
+        <div class="stat"><div class="k">Pemasukan</div><div class="v num income">${money(r.income)}</div></div>
+        <div class="stat"><div class="k">Transaksi</div><div class="v num">${r.rows.length}</div></div>
+        <div class="stat"><div class="k">Rentang</div><div class="v small">${r.first ? (r.first === r.last ? esc(fmtDate(r.first)) : `${esc(fmtDate(r.first))} – ${esc(fmtDate(r.last))}`) : '—'}</div></div>
+      </div>
+      ${r.byCategory.length ? `
+        <div class="card">
+          <div class="card-title"><span>Pengeluaran per kategori</span><b class="num">${money(r.expense)}</b></div>
+          <div class="bars">${r.byCategory.map((c) => `
+            <div class="bar-row" title="${esc(c.name)}: ${money(c.total)}">
+              <div class="top"><span class="name">${esc(c.icon || '')} ${esc(c.name)}<span class="pct">${Math.round(c.share * 100)}%</span></span><span class="num">${money(c.total)}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${(c.total / max) * 100}%"></div></div>
+            </div>`).join('')}</div>
+          ${tableView(['Kategori', 'Jumlah', 'Porsi'], r.byCategory.map((c) => [c.name, money(c.total), Math.round(c.share * 100) + '%']))}
+        </div>` : ''}
+      ${r.rows.length ? `<div class="list" id="r-rows">${r.rows.map((t) => txRow(t, { showDate: true })).join('')}</div>`
+        : '<div class="empty small">Tidak ada transaksi dengan tag ini di rentang tersebut.</div>'}`,
+    mount(root) {
+      $('#r-tag', root).onchange = (e) => { state.tag = Number(e.target.value); location.hash = '#/reports/tags'; changed(); };
+      $('#r-trange', root).onchange = (e) => { state.tagRange = e.target.value; changed(); };
+      $('#r-rows', root)?.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-tx]');
+        b && openTxForm({ id: Number(b.dataset.tx) });
+      });
+    },
+  };
+}
+
 // ---------- Budget vs actual ----------
 function budgetReport() {
   const p = periodRange(new Date(), state.budgetOffset);
@@ -301,7 +360,7 @@ function exportReport() {
             <option value=";">Titik koma ( ; ) — jika di Excel semua masuk satu kolom</option>
           </select></div>
         <button class="btn primary block" type="submit">⬇️ Unduh CSV</button>
-        <p class="hint">Kolom: tanggal, jenis, jumlah, akun, ke akun, kategori, subkategori, biaya, catatan. Pengeluaran bernilai negatif sehingga SUM menghasilkan selisihnya.</p>
+        <p class="hint">Kolom: tanggal, jenis, jumlah, akun, ke akun, kategori, subkategori, biaya, catatan, tag. Pengeluaran bernilai negatif sehingga SUM menghasilkan selisihnya.</p>
       </form>`,
     mount(root) {
       $('#r-range', root).onchange = (e) => { state.range = e.target.value; };
@@ -324,12 +383,12 @@ function downloadCsv(rows, sep, label) {
     const s = String(v ?? '');
     return /["\n\r,;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const lines = [['Tanggal', 'Jenis', 'Jumlah', 'Akun', 'Ke akun', 'Kategori', 'Subkategori', 'Biaya', 'Catatan']];
+  const lines = [['Tanggal', 'Jenis', 'Jumlah', 'Akun', 'Ke akun', 'Kategori', 'Subkategori', 'Biaya', 'Catatan', 'Tag']];
   for (const t of rows) {
     const amount = t.type === 'expense' ? -t.amount : t.amount;
     const cat = t.parent_category_name || t.category_name || '';
     const sub = t.parent_category_name ? t.category_name : '';
-    lines.push([t.date, TYPE_LABELS[t.type], amount, t.account_name, t.to_account_name || '', cat, sub, t.fee || '', t.note]);
+    lines.push([t.date, TYPE_LABELS[t.type], amount, t.account_name, t.to_account_name || '', cat, sub, t.fee || '', t.note, t.tags.join(', ')]);
   }
   // BOM so Excel reads UTF-8 (emoji, accents) correctly.
   const csv = '﻿' + lines.map((l) => l.map(cell).join(sep)).join('\r\n');

@@ -147,3 +147,16 @@ export function statement(accountId, start, end) {
   const moneyOut = rows.filter((r) => r.delta < 0).reduce((s, r) => s + r.delta, 0);
   return { account: acc, opening, closing, moneyIn, moneyOut, rows };
 }
+
+/** Daily totals in [start, end): { 'YYYY-MM-DD': { expense, income } }. Transfer fees count as expense. */
+export function dailyTotals(start, end) {
+  const out = {};
+  for (const r of all(
+    `SELECT date,
+       COALESCE(SUM(CASE WHEN type = 'expense' THEN amount WHEN type = 'transfer' THEN fee END), 0) AS expense,
+       COALESCE(SUM(CASE WHEN type = 'income' THEN amount END), 0) AS income
+     FROM transactions WHERE date >= ? AND date < ? GROUP BY date`,
+    [start, end]
+  )) out[r.date] = { expense: r.expense, income: r.income };
+  return out;
+}

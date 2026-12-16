@@ -13,6 +13,8 @@ import * as goals from './views/goals.js';
 import { runAutoPost } from './plan.js';
 import { lockNow, initAutoLock } from './lock.js';
 import * as security from './views/security.js';
+import * as tags from './views/tags.js';
+import * as calendar from './views/calendar.js';
 
 // route pattern -> view module. Each view exports render(params) -> { title, html, actions?, back?, mount? }
 const ROUTES = [
@@ -31,6 +33,8 @@ const ROUTES = [
   [/^\/backup$/, more.backup, 'more'],
   [/^\/settings$/, more.settings, 'more'],
   [/^\/security$/, security, 'more'],
+  [/^\/tags$/, tags, 'more'],
+  [/^\/calendar$/, calendar, 'transactions'],
 ];
 
 function currentPath() {

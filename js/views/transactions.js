@@ -1,17 +1,22 @@
 import { $, esc, money, fmtPeriod } from '../ui.js';
 import { listTransactions, listAccounts, periodRange, summary } from '../repo.js';
 import { txGroupedList } from './common.js';
+import { listTags } from '../tags.js';
 import { openTxForm } from './txform.js';
 
 // Filters survive re-renders (e.g. after editing a transaction).
-const filters = { offset: 0, type: '', account: '', search: '' };
+const filters = { offset: 0, type: '', account: '', tag: '', search: '' };
 
 export function render(_params, query) {
-  if (query.reset !== undefined) Object.assign(filters, { offset: 0, type: '', account: '', search: '' });
+  if (query.reset !== undefined) Object.assign(filters, { offset: 0, type: '', account: '', tag: '', search: '' });
   if (query.account) filters.account = query.account;
+  if (query.tag) filters.tag = query.tag;
   const accounts = listAccounts({ includeArchived: true });
+  const tags = listTags();
+  if (filters.tag && !tags.some((g) => String(g.id) === filters.tag)) filters.tag = '';
   return {
     title: 'Riwayat',
+    actions: '<a class="icon-btn" href="#/calendar" aria-label="Kalender pengeluaran">📅</a>',
     html: `
       <div class="period-nav">
         <button class="icon-btn" id="p-prev" aria-label="Periode sebelumnya">‹</button>
@@ -31,7 +36,13 @@ export function render(_params, query) {
           ${accounts.map((a) => `<option value="${a.id}">${esc(a.icon)} ${esc(a.name)}${a.archived ? ' (diarsipkan)' : ''}</option>`).join('')}
         </select>
       </div>
-      <div class="filters"><input id="f-search" class="input" type="search" placeholder="Cari catatan, kategori…" aria-label="Cari"></div>
+      <div class="filters">
+        <input id="f-search" class="input" type="search" placeholder="Cari catatan, kategori, tag…" aria-label="Cari">
+        ${tags.length ? `<select id="f-tag" class="input" aria-label="Tag">
+          <option value="">Semua tag</option>
+          ${tags.map((g) => `<option value="${g.id}">#${esc(g.name)}</option>`).join('')}
+        </select>` : ''}
+      </div>
       <div class="totals-bar" id="totals"></div>
       <div id="tx-list"></div>`,
     mount(root) {
@@ -41,6 +52,8 @@ export function render(_params, query) {
       typeSel.value = filters.type;
       accSel.value = filters.account;
       search.value = filters.search;
+      const tagSel = $('#f-tag', root);
+      if (tagSel) tagSel.value = filters.tag;
 
       const update = () => {
         const p = periodRange(new Date(), filters.offset);
@@ -50,9 +63,10 @@ export function render(_params, query) {
           start: p.start, end: p.end,
           type: filters.type || undefined,
           accountId: filters.account ? Number(filters.account) : undefined,
+          tagId: filters.tag ? Number(filters.tag) : undefined,
           search: filters.search.trim() || undefined,
         });
-        const unfiltered = !filters.type && !filters.account && !filters.search.trim();
+        const unfiltered = !filters.type && !filters.account && !filters.tag && !filters.search.trim();
         if (unfiltered) {
           const s = summary(p.start, p.end);
           $('#totals', root).innerHTML = `
@@ -72,6 +86,7 @@ export function render(_params, query) {
       typeSel.onchange = () => { filters.type = typeSel.value; update(); };
       accSel.onchange = () => { filters.account = accSel.value; update(); };
       search.oninput = () => { filters.search = search.value; update(); };
+      if (tagSel) tagSel.onchange = () => { filters.tag = tagSel.value; update(); };
       $('#tx-list', root).addEventListener('click', (e) => {
         const b = e.target.closest('[data-tx]');
         b && openTxForm({ id: Number(b.dataset.tx) });

@@ -174,14 +174,23 @@ const TX_SELECT = `
     a.name AS account_name, a.icon AS account_icon,
     ta.name AS to_account_name, ta.icon AS to_account_icon,
     c.name AS category_name, c.icon AS category_icon, c.color AS category_color,
-    p.name AS parent_category_name
+    p.name AS parent_category_name,
+    (SELECT group_concat(g.name, char(31)) FROM transaction_tags x JOIN tags g ON g.id = x.tag_id WHERE x.transaction_id = t.id) AS tag_list
   FROM transactions t
   JOIN accounts a ON a.id = t.account_id
   LEFT JOIN accounts ta ON ta.id = t.to_account_id
   LEFT JOIN categories c ON c.id = t.category_id
   LEFT JOIN categories p ON p.id = c.parent_id`;
 
-export function listTransactions({ start, end, accountId, type, categoryId, search, limit } = {}) {
+/** Adds `tags` (array of names, sorted) from the tag_list column. */
+const withTags = (t) => {
+  if (!t) return t;
+  t.tags = t.tag_list ? t.tag_list.split('\x1f').sort((a, b) => a.localeCompare(b, 'id')) : [];
+  delete t.tag_list;
+  return t;
+};
+
+export function listTransactions({ start, end, accountId, type, categoryId, tagId, search, limit } = {}) {
   const where = [];
   const params = [];
   if (start) { where.push('t.date >= ?'); params.push(start); }
@@ -189,19 +198,39 @@ export function listTransactions({ start, end, accountId, type, categoryId, sear
   if (accountId) { where.push('(t.account_id = ? OR t.to_account_id = ?)'); params.push(accountId, accountId); }
   if (type) { where.push('t.type = ?'); params.push(type); }
   if (categoryId) { where.push('(t.category_id = ? OR c.parent_id = ?)'); params.push(categoryId, categoryId); }
+  if (tagId) { where.push('t.id IN (SELECT transaction_id FROM transaction_tags WHERE tag_id = ?)'); params.push(tagId); }
   if (search) {
-    where.push('(t.note LIKE ? OR c.name LIKE ? OR p.name LIKE ? OR a.name LIKE ?)');
-    const q = `%${search}%`;
-    params.push(q, q, q, q);
+    where.push(`(t.note LIKE ? OR c.name LIKE ? OR p.name LIKE ? OR a.name LIKE ?
+      OR t.id IN (SELECT x.transaction_id FROM transaction_tags x JOIN tags g ON g.id = x.tag_id WHERE g.name LIKE ?))`);
+    const q = `%${search.replace(/^#/, '')}%`;
+    params.push(q, q, q, q, q);
   }
   return all(
     `${TX_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
      ORDER BY t.date DESC, t.id DESC ${limit ? 'LIMIT ' + Number(limit) : ''}`,
     params
-  );
+  ).map(withTags);
 }
 export function getTransaction(id) {
-  return get(`${TX_SELECT} WHERE t.id = ?`, [id]);
+  return withTags(get(`${TX_SELECT} WHERE t.id = ?`, [id]));
+}
+
+/** Trim, drop a leading #, collapse spaces. Commas are not allowed (they separate tags while typing). */
+export function cleanTagName(name) {
+  return String(name || '').replace(/[,\x1f]/g, ' ').trim().replace(/^#+/, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+}
+/** Replace a transaction's tags inside an open write(). Creates tags that don't exist yet. */
+function setTags(run, get, txId, names) {
+  run('DELETE FROM transaction_tags WHERE transaction_id = ?', [txId]);
+  const seen = new Set();
+  for (const raw of names) {
+    const name = cleanTagName(raw);
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    run('INSERT OR IGNORE INTO tags (name) VALUES (?)', [name]);
+    const tag = get('SELECT id FROM tags WHERE name = ?', [name]);
+    run('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)', [txId, tag.id]);
+  }
 }
 export function saveTransaction(t) {
   validateTx(t);
@@ -212,16 +241,20 @@ export function saveTransaction(t) {
     t.type === 'transfer' ? t.fee || 0 : 0,
     t.note || '',
   ];
-  return write(({ run, lastId }) => {
-    if (t.id) {
+  return write(({ run, lastId, get }) => {
+    let id = t.id;
+    if (id) {
       run(
         `UPDATE transactions SET type=?, date=?, amount=?, account_id=?, to_account_id=?, category_id=?, fee=?, note=?, updated_at=datetime('now') WHERE id=?`,
-        [...vals, t.id]
+        [...vals, id]
       );
-      return t.id;
+    } else {
+      run('INSERT INTO transactions (type, date, amount, account_id, to_account_id, category_id, fee, note) VALUES (?,?,?,?,?,?,?,?)', vals);
+      id = lastId();
     }
-    run('INSERT INTO transactions (type, date, amount, account_id, to_account_id, category_id, fee, note) VALUES (?,?,?,?,?,?,?,?)', vals);
-    return lastId();
+    // Tags are only touched when the caller passes them (the form does; adjustments don't).
+    if (Array.isArray(t.tags)) setTags(run, get, id, t.type === 'adjustment' ? [] : t.tags);
+    return id;
   });
 }
 function validateTx(t) {
@@ -241,7 +274,10 @@ function validateTx(t) {
   }
 }
 export function deleteTransaction(id) {
-  return write(({ run }) => run('DELETE FROM transactions WHERE id = ?', [id]));
+  return write(({ run }) => {
+    run('DELETE FROM transaction_tags WHERE transaction_id = ?', [id]);
+    run('DELETE FROM transactions WHERE id = ?', [id]);
+  });
 }
 
 // ---------- Summaries ----------

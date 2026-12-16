@@ -58,6 +58,7 @@ export function render() {
       <div class="list">
         ${item('#/accounts', '👛', 'Akun', 'Dompet, bank, dompet digital, kartu kredit')}
         ${item('#/categories', '🏷️', 'Kategori', 'Kategori pemasukan dan pengeluaran')}
+        ${item('#/tags', '🔖', 'Tag', 'Label lintas kategori, mis. liburan atau proyek')}
       </div>
       <div class="section-label">Perencanaan</div>
       <div class="list">
@@ -132,6 +133,13 @@ export function settings() {
     title: 'Pengaturan',
     back: '#/more',
     html: `
+      <div class="card">
+        <div class="card-title">Tampilan</div>
+        <div class="seg" role="radiogroup" aria-label="Tema">
+          ${[['light', '☀️ Terang'], ['dark', '🌙 Gelap']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}" ${window.keuanganTheme?.get() === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}
+        </div>
+        <div class="hint">Berlaku langsung di perangkat ini, tidak mengikuti pengaturan HP.</div>
+      </div>
       <form id="setf" class="card">
         <div class="field">
           <label for="s-start">Tanggal awal periode</label>
@@ -154,6 +162,7 @@ export function settings() {
         <button class="btn danger block" id="s-reset">Hapus semua data</button>
       </div>`,
     mount(root) {
+      root.querySelectorAll('input[name=theme]').forEach((r) => (r.onchange = () => window.keuanganTheme?.set(r.value)));
       $('#setf', root).onsubmit = async (e) => {
         e.preventDefault();
         await attempt(async () => {

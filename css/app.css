@@ -25,28 +25,26 @@
   --nav-h: 64px;
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #111214;
-    --surface: #1b1c1f;
-    --surface-2: #26282c;
-    --border: #2e3035;
-    --text: #efefef;
-    --text-2: #a5abb3;
-    --text-3: #7c828a;
-    --accent: #338ced;
-    --income: #3fbf5a;
-    --expense: #f06a6b;
-    --warn-bg: #3a2f12;
-    --warn-ink: #f2cd73;
-    --bar: #338ced;
-    --track: #2a2c31;
-    --shadow: none;
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --grid: #2c2e33;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111214;
+  --surface: #1b1c1f;
+  --surface-2: #26282c;
+  --border: #2e3035;
+  --text: #efefef;
+  --text-2: #a5abb3;
+  --text-3: #7c828a;
+  --accent: #338ced;
+  --income: #3fbf5a;
+  --expense: #f06a6b;
+  --warn-bg: #3a2f12;
+  --warn-ink: #f2cd73;
+  --bar: #338ced;
+  --track: #2a2c31;
+  --shadow: none;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --grid: #2c2e33;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -362,3 +360,45 @@ body.locked > main, body.locked > .topbar, body.locked > .bottomnav { visibility
 .pin-keys button:active { background: var(--border); }
 .pin-keys button:disabled { opacity: .4; }
 .pin-forgot { margin-top: 18px; color: var(--text-2); }
+
+/* ---------- Tags ---------- */
+.tag-box {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 7px 8px; min-height: 46px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); cursor: text;
+}
+.tag-box:focus-within { border-color: var(--accent); }
+.tag-box #f-chips { display: contents; }
+.tag-box input { flex: 1; min-width: 110px; border: 0; background: transparent; outline: none; padding: 5px 4px; color: var(--text); font: inherit; }
+.tag-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tag-suggest:empty { display: none; }
+.tag-chip {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+  border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.tag-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.row .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.tag { font-size: 11.5px; line-height: 1.5; padding: 0 7px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+a.icon-btn { display: inline-grid; place-items: center; text-decoration: none; }
+
+/* ---------- Spending calendar ---------- */
+.cal { padding: 10px 8px 12px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal-head div { text-align: center; font-size: 11.5px; color: var(--text-3); font-weight: 600; padding-bottom: 4px; }
+.cal-cell {
+  position: relative; aspect-ratio: 1 / 1.05; min-width: 0; border: 0; border-radius: 8px; padding: 4px 3px;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: stretch;
+  background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer;
+}
+.cal-cell.blank { background: transparent; cursor: default; }
+.cal-cell .d { font-size: 12px; font-weight: 600; text-align: left; line-height: 1; }
+.cal-cell .v { font-size: 10px; text-align: right; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+.cal-cell.future { opacity: .45; }
+.cal-cell.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-cell.sel { box-shadow: inset 0 0 0 2px var(--text); }
+.lv1 { --lv: 20%; } .lv2 { --lv: 42%; } .lv3 { --lv: 66%; } .lv4 { --lv: 90%; }
+.cal-cell.lv1, .cal-cell.lv2, .cal-cell.lv3, .cal-cell.lv4, .cal-legend i { background: color-mix(in srgb, var(--expense) var(--lv), var(--surface)); }
+.cal-cell.lv3, .cal-cell.lv4 { color: #fff; }
+:root[data-theme="dark"] .cal-cell.lv3, :root[data-theme="dark"] .cal-cell.lv4 { color: #16080a; }
+.cal-legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 10px; font-size: 11.5px; color: var(--text-3); }
+.cal-legend i { width: 16px; height: 12px; border-radius: 3px; display: inline-block; }
+.cal-legend span { padding: 0 4px; }

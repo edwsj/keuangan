@@ -14,14 +14,16 @@ Dibuat dengan HTML, JavaScript (tanpa framework) dan SQLite (sql.js / WebAssembl
 | Beranda | Ringkasan kondisi keuangan periode ini dalam satu layar | Menu bawah **Beranda** |
 | Transaksi | Mencatat pengeluaran, pemasukan, transfer, dan penyesuaian saldo | Tombol **＋** di tengah menu bawah |
 | Riwayat | Melihat, menyaring, dan mencari transaksi per periode | Menu bawah **Riwayat** |
+| Kalender pengeluaran | Melihat pengeluaran per hari dalam bentuk kalender | **Riwayat → 📅** |
 | Akun | Mengelola dompet, rekening bank, dompet digital, kartu kredit, investasi | **Lainnya → Akun** |
 | Kategori | Mengelompokkan pemasukan dan pengeluaran (2 tingkat) | **Lainnya → Kategori** |
+| Tag | Label bebas lintas kategori, mis. satu liburan atau proyek | Formulir transaksi; **Lainnya → Tag** |
 | Anggaran | Membatasi pengeluaran per kategori atau secara keseluruhan | **Lainnya → Anggaran** |
 | Transaksi rutin | Menjadwalkan gaji, tagihan, langganan, dan cicilan | **Lainnya → Transaksi rutin** |
 | Target tabungan | Menetapkan target menabung dan memantau progresnya | **Lainnya → Target tabungan** |
 | Laporan | Grafik dan tabel analisis keuangan, ekspor CSV | Menu bawah **Laporan** |
 | Cadangan & Pemulihan | Mengunduh dan memulihkan seluruh data | **Lainnya → Cadangan & Pemulihan** |
-| Pengaturan | Tanggal awal periode, pengingat cadangan, hapus semua data | **Lainnya → Pengaturan** |
+| Pengaturan | Tema terang/gelap, tanggal awal periode, pengingat cadangan, hapus semua data | **Lainnya → Pengaturan** |
 | Kunci aplikasi | PIN dan sidik jari untuk menjaga privasi | **Lainnya → Kunci aplikasi** |
 
 ## Penjelasan fitur
@@ -48,16 +50,28 @@ Fungsi utama: mencatat setiap pergerakan uang. Ada empat jenis:
 - **Transfer:** memindahkan uang antar akun sendiri (misalnya tarik tunai dari BCA ke Tunai). Tidak dihitung sebagai pemasukan/pengeluaran, kecuali **biaya transfer** (opsional) yang dihitung sebagai pengeluaran.
 - **Penyesuaian:** koreksi saldo agar sama dengan saldo sebenarnya. Tidak dihitung sebagai pemasukan/pengeluaran.
 
-Setiap transaksi punya tanggal dan catatan opsional. Ketuk transaksi mana pun untuk mengubah atau menghapusnya. Aplikasi mengingat akun terakhir yang dipakai.
+Setiap transaksi punya tanggal, catatan, dan **tag** opsional. Ketuk transaksi mana pun untuk mengubah atau menghapusnya. Aplikasi mengingat akun terakhir yang dipakai.
+
+**Salin (duplikat):** buka transaksi lama lalu ketuk **📄 Salin**. Formulir baru terisi dengan jenis, jumlah, akun, kategori, catatan, dan tag yang sama, dengan tanggal hari ini. Ubah seperlunya (misalnya jumlahnya) lalu simpan; transaksi aslinya tidak berubah.
 
 ### Riwayat
 
 Fungsi utama: menelusuri transaksi lama.
 
 - Pindah periode dengan tombol ‹ ›.
-- Saring berdasarkan **jenis** dan **akun**, atau **cari** berdasarkan catatan, kategori, atau nama akun.
+- Saring berdasarkan **jenis**, **akun**, dan **tag**, atau **cari** berdasarkan catatan, kategori, nama akun, atau tag.
 - Total pemasukan, pengeluaran, dan selisih dari hasil saringan.
 - Transaksi dikelompokkan per hari dengan selisih harian.
+- Tombol **📅** di kanan atas membuka **Kalender pengeluaran**.
+
+### Kalender pengeluaran
+
+Fungsi utama: melihat pola pengeluaran harian sekilas, misalnya hari-hari boros atau akhir pekan.
+
+- Satu periode ditampilkan sebagai kalender (Senin–Minggu), mengikuti **tanggal awal periode**.
+- Setiap tanggal menampilkan total pengeluarannya. Warna kotak makin gelap bila pengeluaran makin besar dibanding hari lain di periode itu (keterangan **Sedikit → Banyak** di bawah kalender). Biaya transfer ikut dihitung.
+- Ringkasan: total pengeluaran, rata-rata per hari, jumlah **hari tanpa pengeluaran**, dan **hari terboros**.
+- Ketuk tanggal untuk melihat transaksinya; ketuk transaksi untuk mengubahnya. Pindah periode dengan tombol ‹ ›.
 
 ### Akun
 
@@ -78,6 +92,16 @@ Fungsi utama: mengelompokkan transaksi agar laporan dan anggaran bermakna.
 - Dua tingkat: **kategori → subkategori**, terpisah untuk pemasukan dan pengeluaran.
 - Sudah tersedia kategori bawaan (Makan & Minum, Transportasi, Tempat Tinggal, Gaji, dan lain-lain) yang bisa diubah.
 - Ikon dan warna bisa dipilih. Kategori yang tidak dipakai bisa diarsipkan atau dihapus (yang sudah dipakai transaksi hanya bisa diarsipkan).
+
+### Tag
+
+Fungsi utama: mengelompokkan transaksi yang kategorinya berbeda-beda, misalnya semua biaya **#liburan-bali** (hotel, makan, bensin, oleh-oleh) atau **#renovasi**.
+
+- Ketik tag di kolom **Tag** pada formulir transaksi, lalu tekan Enter atau koma. Satu transaksi boleh punya beberapa tag. Tag yang pernah dipakai muncul sebagai saran untuk diketuk.
+- Huruf besar/kecil dianggap sama ("liburan bali" = "Liburan Bali"); tanda # di depan diabaikan.
+- Tag tampil di bawah setiap transaksi pada daftar.
+- **Lainnya → Tag:** daftar semua tag dengan jumlah transaksinya. Ketuk tag untuk melihat laporannya, melihatnya di Riwayat, **mengganti nama**, atau **menghapus** (transaksinya tetap ada). Mengganti nama menjadi nama tag lain akan **menggabungkan** keduanya.
+- Laporan **Per tag** menampilkan total pengeluaran dan pemasukan, rentang tanggal, rincian per kategori, dan daftar transaksinya.
 
 ### Anggaran
 
@@ -117,9 +141,10 @@ Fungsi utama: memahami pola keuangan dari waktu ke waktu. Semua grafik punya too
 - **Pengeluaran per kategori:** porsi tiap kategori dan perubahannya dibanding rentang sebelumnya; ketuk kategori untuk melihat subkategori. Tersedia juga untuk pemasukan.
 - **Tren kategori:** satu kategori dari periode ke periode dengan garis rata-rata.
 - **Anggaran vs realisasi:** hasil setiap anggaran di periode mana pun.
+- **Per tag:** total pengeluaran/pemasukan untuk satu tag, rincian kategori, dan daftar transaksi; bisa untuk semua waktu atau rentang tertentu.
 - **Mutasi rekening:** saldo awal, uang masuk, uang keluar, saldo akhir, dan saldo berjalan per transaksi untuk satu akun.
 - **Kekayaan bersih:** total saldo akhir periode, aset, dan hutang dari waktu ke waktu.
-- **Ekspor CSV:** transaksi untuk Excel / Google Sheets, pemisah koma atau titik koma. Pengeluaran bernilai negatif sehingga SUM langsung menghasilkan selisih.
+- **Ekspor CSV:** transaksi untuk Excel / Google Sheets (termasuk kolom tag), pemisah koma atau titik koma. Pengeluaran bernilai negatif sehingga SUM langsung menghasilkan selisih.
 
 Pilihan rentang: periode ini, periode lalu, 3/6/12 periode terakhir, tahun ini, tahun lalu.
 
@@ -133,6 +158,7 @@ Fungsi utama: menjaga data agar tidak hilang dan memindahkan data ke HP baru.
 
 ### Pengaturan
 
+- **Tampilan:** pilih **☀️ Terang** atau **🌙 Gelap**. Langsung berlaku dan tersimpan di perangkat ini; tidak mengikuti pengaturan HP.
 - **Tanggal awal periode:** isi dengan tanggal gajian (misalnya 25) agar "bulan ini" dihitung dari gajian ke gajian. Berlaku untuk Beranda, Riwayat, Anggaran, dan Laporan.
 - **Pengingat cadangan:** mati, atau setiap 3 hari / minggu / 2 minggu / bulan.
 - **Hapus semua data** (dengan konfirmasi dua kali).
@@ -154,7 +180,7 @@ Fungsi utama: mencegah orang lain yang memegang HP Anda melihat data keuangan.
 - **Offline penuh:** setelah dibuka pertama kali, aplikasi berjalan tanpa internet.
 - **Bisa di-install** ke layar utama Android seperti aplikasi biasa.
 - **Pembaruan otomatis:** bila ada versi baru, muncul bar **Versi baru tersedia → Muat ulang**.
-- **Mode gelap** mengikuti pengaturan HP.
+- **Mode terang/gelap** dipilih sendiri di Pengaturan (bawaan: terang).
 - Satu mata uang (Rupiah), format angka Indonesia (Rp 1.250.000; ringkas: rb / jt / M).
 - Tombol **Kembali** di Android menutup formulir yang sedang terbuka.
 
@@ -208,10 +234,12 @@ js/repo.js              Akses data & ringkasan
 js/ui.js                Format angka/tanggal, formulir, dialog, notifikasi
 js/plan.js              Anggaran & jadwal transaksi rutin
 js/goals.js             Target tabungan
+js/tags.js              Tag: daftar, ganti nama/gabung, hapus, laporan per tag
+js/theme.js             Tema terang/gelap (dimuat sebelum tampilan agar tidak berkedip)
 js/lock.js              Kunci aplikasi: hash PIN, papan PIN, layar kunci, sidik jari
 js/reports.js           Query laporan
 js/charts.js            Grafik kolom/garis SVG dengan tooltip + tampilan tabel
-js/views/*.js           Halaman (beranda, riwayat, akun, kategori, anggaran, transaksi rutin, laporan, target, keamanan, lainnya) dan formulir transaksi
+js/views/*.js           Halaman (beranda, riwayat, kalender, akun, kategori, tag, anggaran, transaksi rutin, laporan, target, keamanan, lainnya) dan formulir transaksi
 js/vendor/              sql.js 1.17.0 (MIT)
 tools/                  Server lokal dan pembuat ikon (tidak diperlukan di HP)
 ```

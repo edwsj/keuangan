@@ -1,6 +1,6 @@
 // Service worker: caches the app shell so it runs fully offline.
 // Bump CACHE whenever any file below changes, so phones pick up the update.
-const CACHE = 'keuangan-v1.3.0';
+const CACHE = 'keuangan-v1.4.0';
 const FILES = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const FILES = [
   './css/app.css',
   './js/app.js',
   './js/config.js',
+  './js/theme.js',
   './js/db.js',
   './js/repo.js',
   './js/ui.js',
@@ -28,6 +29,9 @@ const FILES = [
   './js/views/reports.js',
   './js/views/goals.js',
   './js/views/security.js',
+  './js/views/tags.js',
+  './js/views/calendar.js',
+  './js/tags.js',
   './js/vendor/sql-wasm-browser.js',
   './js/vendor/sql-wasm-browser.wasm',
   './icons/icon-192.png',
