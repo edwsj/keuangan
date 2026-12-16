@@ -1,96 +1,217 @@
-# Keuangan – Personal Finance (PWA)
+# Keuangan – Catatan Keuangan Pribadi (PWA)
 
-A personal finance tracker that runs fully offline in the browser and installs like an app on Android.
-It is built with HTML, vanilla JS and SQLite (sql.js / WebAssembly).
+Aplikasi pencatat keuangan pribadi yang berjalan sepenuhnya offline di browser dan bisa di-install seperti aplikasi di Android.
+Dibuat dengan HTML, JavaScript (tanpa framework) dan SQLite (sql.js / WebAssembly).
 
-**Data stays on the device.** The database lives in the browser's IndexedDB. GitHub Pages only hosts the program files, and nothing is ever uploaded.
+**Alamat aplikasi:** https://edwsj.github.io/keuangan/
 
-## Features
+**Data tetap di perangkat.** Database disimpan di IndexedDB milik browser. GitHub Pages hanya menyimpan file program; data Anda tidak pernah diunggah ke mana pun.
 
-### Stage 1
+## Ringkasan fitur
 
-- **Accounts**: Cash, Bank, E-Wallet, Credit Card, Investment, Other. Opening balance, icon, color, include/exclude from total, archive. **Adjust balance** to match the real balance.
-- **Categories**: two levels (category → sub-category) for income and expense, with defaults included. Archive or delete unused ones.
-- **Transactions**: Expense, Income, Transfer between accounts (with optional fee, counted as expense), and Adjustment.
-- **Dashboard**: total balance (can be hidden), this period's income/expense/net, daily average and projection, comparison with the same point last period, account cards, top spending categories, recent transactions, and a backup reminder.
-- **History**: browse by period, filter by type/account, search.
-- **Settings**: period start day (e.g. payday = 25), backup reminder interval, delete all data.
-- **Backup & Restore**: downloads a `.sqlite` file to Downloads. Restore checks the file before replacing the data.
-- **PWA**: installable and works offline. When a new version is published, the app shows a "Reload" prompt.
+| Fitur | Fungsi utama | Lokasi di aplikasi |
+|---|---|---|
+| Beranda | Ringkasan kondisi keuangan periode ini dalam satu layar | Menu bawah **Beranda** |
+| Transaksi | Mencatat pengeluaran, pemasukan, transfer, dan penyesuaian saldo | Tombol **＋** di tengah menu bawah |
+| Riwayat | Melihat, menyaring, dan mencari transaksi per periode | Menu bawah **Riwayat** |
+| Akun | Mengelola dompet, rekening bank, dompet digital, kartu kredit, investasi | **Lainnya → Akun** |
+| Kategori | Mengelompokkan pemasukan dan pengeluaran (2 tingkat) | **Lainnya → Kategori** |
+| Anggaran | Membatasi pengeluaran per kategori atau secara keseluruhan | **Lainnya → Anggaran** |
+| Transaksi rutin | Menjadwalkan gaji, tagihan, langganan, dan cicilan | **Lainnya → Transaksi rutin** |
+| Target tabungan | Menetapkan target menabung dan memantau progresnya | **Lainnya → Target tabungan** |
+| Laporan | Grafik dan tabel analisis keuangan, ekspor CSV | Menu bawah **Laporan** |
+| Cadangan & Pemulihan | Mengunduh dan memulihkan seluruh data | **Lainnya → Cadangan & Pemulihan** |
+| Pengaturan | Tanggal awal periode, pengingat cadangan, hapus semua data | **Lainnya → Pengaturan** |
+| Kunci aplikasi | PIN dan sidik jari untuk menjaga privasi | **Lainnya → Kunci aplikasi** |
 
-### Stage 2
+## Penjelasan fitur
 
-- **Budgets**: a limit per top-level expense category (sub-categories count towards it), plus an optional overall "All spending" budget. They repeat every period, and you can carry unused amounts over to the next period. Meters show used / left / per-day allowance and turn amber at 80% and red when over. The top 4 appear on the dashboard.
-- **Recurring transactions**: income, expense or transfer, every N days/weeks/months/years, with an optional end date. Monthly items keep their day (the 31st falls on the last day of shorter months). **Auto** items are recorded when you open the app. Others appear in the dashboard's **Upcoming (7 days)** card to confirm (amount editable) or skip.
-- **Reports** (bottom tab):
-  - Cash flow: income vs expense per period, averages, savings rate
-  - Spending by category: share and change vs the previous equal-length range, with drill-down to sub-categories; also an income breakdown
-  - Category trend: one category over 3/6/12 periods with an average line
-  - Budget vs actual for any past period
-  - Account statement: opening, money in/out, closing, running balance
-  - Net worth: end-of-period total, assets and debts
-  - Every chart has a "Show table" view with the exact values.
-- **Export CSV**: a range or all transactions, comma or semicolon separator, with a UTF-8 BOM for Excel. Expenses are negative.
+### Beranda (dashboard)
 
-### Stage 3
+Fungsi utama: melihat kondisi keuangan secara cepat tanpa membuka banyak halaman.
 
-- **Savings goals**: a target amount and an optional target date. The app shows how much to save each month to reach it, and warns when the date has passed. Progress follows either the balance of a linked account (e.g. a dedicated savings account) or manual add/withdraw entries, which do not touch your accounts. The top 3 unfinished goals appear on the dashboard.
-- **App lock**: a 4- or 6-digit PIN, stored only as a salted PBKDF2-SHA256 hash. Easy PINs (1111, 1234) are rejected. The lock triggers immediately or after 1/5/15 minutes in the background. After 5 wrong attempts the app waits 30 s, then doubles the wait each time (up to 15 min). Optional fingerprint/face unlock uses the phone's own authenticator (WebAuthn), and the PIN always works as a fallback.
-  - The lock is a privacy screen. The database and backup files are **not encrypted**.
-  - There is no PIN recovery: "Forgot PIN?" deletes all data on the device, and you then restore a backup. A backup keeps the PIN it was made with.
+- **Total saldo** semua akun yang dihitung di total. Tombol **Sembunyikan** menutup semua nominal, berguna saat ada orang lain di dekat Anda.
+- **Pemasukan, pengeluaran, dan selisih** periode berjalan.
+- **Rata-rata harian dan perkiraan** pengeluaran sampai akhir periode, plus perbandingan dengan titik yang sama di periode lalu (misalnya "▲ 12% lebih banyak").
+- **Akan datang (7 hari):** transaksi rutin yang jatuh tempo, siap dikonfirmasi.
+- **Anggaran:** 4 anggaran dengan pemakaian tertinggi.
+- **Target tabungan:** 3 target yang belum tercapai.
+- **Kartu akun**, **pengeluaran terbesar** per kategori, dan **transaksi terakhir**.
+- **Pengingat cadangan** muncul bila sudah lama tidak membuat cadangan.
 
-## Run locally
+### Transaksi
+
+Fungsi utama: mencatat setiap pergerakan uang. Ada empat jenis:
+
+- **Pengeluaran:** uang keluar dari akun, wajib memilih kategori.
+- **Pemasukan:** uang masuk ke akun, wajib memilih kategori.
+- **Transfer:** memindahkan uang antar akun sendiri (misalnya tarik tunai dari BCA ke Tunai). Tidak dihitung sebagai pemasukan/pengeluaran, kecuali **biaya transfer** (opsional) yang dihitung sebagai pengeluaran.
+- **Penyesuaian:** koreksi saldo agar sama dengan saldo sebenarnya. Tidak dihitung sebagai pemasukan/pengeluaran.
+
+Setiap transaksi punya tanggal dan catatan opsional. Ketuk transaksi mana pun untuk mengubah atau menghapusnya. Aplikasi mengingat akun terakhir yang dipakai.
+
+### Riwayat
+
+Fungsi utama: menelusuri transaksi lama.
+
+- Pindah periode dengan tombol ‹ ›.
+- Saring berdasarkan **jenis** dan **akun**, atau **cari** berdasarkan catatan, kategori, atau nama akun.
+- Total pemasukan, pengeluaran, dan selisih dari hasil saringan.
+- Transaksi dikelompokkan per hari dengan selisih harian.
+
+### Akun
+
+Fungsi utama: mencatat di mana uang Anda berada.
+
+- Jenis akun: **Tunai, Bank, Dompet Digital, Kartu Kredit, Investasi, Lainnya**.
+- **Saldo awal**, ikon, dan warna. Untuk kartu kredit, isi hutang sebagai angka negatif.
+- **Hitung di total saldo:** matikan untuk akun yang tidak ingin dijumlahkan (misalnya uang titipan).
+- **Arsipkan** akun yang sudah tidak dipakai tanpa menghapus riwayatnya.
+- **Sesuaikan saldo:** isi saldo sebenarnya (misalnya dari aplikasi bank), selisihnya dicatat otomatis sebagai penyesuaian.
+- Halaman detail akun menampilkan saldo dan semua transaksi akun tersebut.
+- Akun yang sudah punya transaksi, transaksi rutin, atau target tabungan tidak bisa dihapus (gunakan arsip).
+
+### Kategori
+
+Fungsi utama: mengelompokkan transaksi agar laporan dan anggaran bermakna.
+
+- Dua tingkat: **kategori → subkategori**, terpisah untuk pemasukan dan pengeluaran.
+- Sudah tersedia kategori bawaan (Makan & Minum, Transportasi, Tempat Tinggal, Gaji, dan lain-lain) yang bisa diubah.
+- Ikon dan warna bisa dipilih. Kategori yang tidak dipakai bisa diarsipkan atau dihapus (yang sudah dipakai transaksi hanya bisa diarsipkan).
+
+### Anggaran
+
+Fungsi utama: mengendalikan pengeluaran agar tidak melebihi batas.
+
+- Batas per **kategori utama** (pengeluaran di subkategori ikut dihitung), plus anggaran **Semua pengeluaran** opsional.
+- Berulang otomatis setiap periode.
+- **Bawa sisa anggaran** ke periode berikutnya (opsional).
+- Indikator menunjukkan persen terpakai, sisa, dan jatah per hari. Warna berubah kuning di 80% dan merah bila terlampaui.
+- Bisa melihat anggaran periode-periode sebelumnya.
+
+### Transaksi rutin
+
+Fungsi utama: tidak lupa mencatat transaksi yang berulang.
+
+- Untuk pengeluaran, pemasukan, atau transfer.
+- Jadwal **setiap N hari / minggu / bulan / tahun**, dengan tanggal akhir opsional. Jadwal bulanan menjaga tanggalnya (tanggal 31 jatuh di hari terakhir bulan yang lebih pendek).
+- **Catat otomatis:** langsung dicatat saat aplikasi dibuka pada atau setelah tanggalnya. Cocok untuk gaji atau cicilan tetap.
+- **Konfirmasi manual:** muncul di Beranda untuk **Catat sekarang** (jumlah bisa diubah) atau **Lewati**. Cocok untuk tagihan yang berubah-ubah seperti listrik.
+- Bisa dijeda atau dihapus; transaksi yang sudah tercatat tetap tersimpan.
+
+### Target tabungan
+
+Fungsi utama: menabung dengan tujuan yang jelas.
+
+- Isi **jumlah target** dan **tanggal target** (opsional). Aplikasi menghitung berapa yang perlu ditabung per bulan dan memberi peringatan bila tanggal target terlewat.
+- Dua cara melacak progres:
+  - **Saldo akun:** progres mengikuti saldo akun tertentu (cocok untuk rekening tabungan khusus).
+  - **Catatan manual:** tombol **Tambah dana** / **Ambil**. Hanya mencatat progres target, saldo akun tidak berubah.
+- Target yang sudah tercapai ditandai 🎉 dan bisa diarsipkan.
+
+### Laporan
+
+Fungsi utama: memahami pola keuangan dari waktu ke waktu. Semua grafik punya tooltip dan tombol **Tampilkan tabel** untuk angka persisnya.
+
+- **Arus kas:** pemasukan vs pengeluaran per periode (3/6/12 periode), rata-rata, total ditabung, dan rasio tabungan.
+- **Pengeluaran per kategori:** porsi tiap kategori dan perubahannya dibanding rentang sebelumnya; ketuk kategori untuk melihat subkategori. Tersedia juga untuk pemasukan.
+- **Tren kategori:** satu kategori dari periode ke periode dengan garis rata-rata.
+- **Anggaran vs realisasi:** hasil setiap anggaran di periode mana pun.
+- **Mutasi rekening:** saldo awal, uang masuk, uang keluar, saldo akhir, dan saldo berjalan per transaksi untuk satu akun.
+- **Kekayaan bersih:** total saldo akhir periode, aset, dan hutang dari waktu ke waktu.
+- **Ekspor CSV:** transaksi untuk Excel / Google Sheets, pemisah koma atau titik koma. Pengeluaran bernilai negatif sehingga SUM langsung menghasilkan selisih.
+
+Pilihan rentang: periode ini, periode lalu, 3/6/12 periode terakhir, tahun ini, tahun lalu.
+
+### Cadangan & Pemulihan
+
+Fungsi utama: menjaga data agar tidak hilang dan memindahkan data ke HP baru.
+
+- **Unduh cadangan:** seluruh database diunduh sebagai satu file `keuangan-cadangan-TTTTBBHH-JJMM.sqlite` ke folder Download.
+- **Pulihkan:** pilih file cadangan; aplikasi memeriksa keaslian dan keutuhan file sebelum mengganti data. Cadangan dari versi lama otomatis di-upgrade.
+- Menampilkan waktu cadangan terakhir, jumlah transaksi, ukuran database, dan apakah penyimpanan terlindung dari pembersihan otomatis browser.
+
+### Pengaturan
+
+- **Tanggal awal periode:** isi dengan tanggal gajian (misalnya 25) agar "bulan ini" dihitung dari gajian ke gajian. Berlaku untuk Beranda, Riwayat, Anggaran, dan Laporan.
+- **Pengingat cadangan:** mati, atau setiap 3 hari / minggu / 2 minggu / bulan.
+- **Hapus semua data** (dengan konfirmasi dua kali).
+
+### Kunci aplikasi
+
+Fungsi utama: mencegah orang lain yang memegang HP Anda melihat data keuangan.
+
+- PIN **4 atau 6 digit**. PIN yang mudah ditebak (1111, 1234, dan sejenisnya) ditolak. PIN hanya disimpan sebagai hash (PBKDF2-SHA256 dengan salt), bukan angka aslinya.
+- Terkunci **langsung** atau **setelah 1 / 5 / 15 menit** aplikasi ditinggal.
+- Setelah 5 kali salah, harus menunggu 30 detik; waktu tunggu berlipat setiap kali salah lagi (maksimal 15 menit).
+- **Sidik jari / wajah** opsional, memakai sensor HP (WebAuthn). PIN tetap bisa dipakai sebagai cadangan.
+- Catatan penting:
+  - Kunci hanya menyembunyikan tampilan. Database dan file cadangan **tidak dienkripsi**.
+  - PIN tidak bisa dipulihkan. **Lupa PIN?** menghapus semua data di perangkat, lalu Anda memulihkan dari cadangan. Cadangan memakai PIN yang berlaku saat cadangan dibuat.
+
+### Lain-lain
+
+- **Offline penuh:** setelah dibuka pertama kali, aplikasi berjalan tanpa internet.
+- **Bisa di-install** ke layar utama Android seperti aplikasi biasa.
+- **Pembaruan otomatis:** bila ada versi baru, muncul bar **Versi baru tersedia → Muat ulang**.
+- **Mode gelap** mengikuti pengaturan HP.
+- Satu mata uang (Rupiah), format angka Indonesia (Rp 1.250.000; ringkas: rb / jt / M).
+- Tombol **Kembali** di Android menutup formulir yang sedang terbuka.
+
+## Menjalankan di komputer
 
 ```powershell
 node tools/serve.js 5173
 ```
 
-Then open http://localhost:5173.
+Lalu buka http://localhost:5173.
 
-## Publish to GitHub Pages
+## Publikasi ke GitHub Pages
 
-1. Create a new GitHub repository, e.g. `keuangan`. It can be public, because it contains only code and no data.
-2. Push this folder to the `main` branch.
-3. On GitHub, go to **Settings → Pages → Build and deployment**, set **Source: Deploy from a branch**, choose **Branch: main / (root)**, and click **Save**.
-4. After about a minute the app is at `https://<username>.github.io/keuangan/`.
+1. Buat repository GitHub baru, misalnya `keuangan`. Boleh publik, karena isinya hanya kode tanpa data.
+2. Push folder ini ke branch `main`.
+3. Di GitHub, buka **Settings → Pages → Build and deployment**, pilih **Source: Deploy from a branch**, **Branch: main / (root)**, lalu klik **Save**.
+4. Sekitar satu menit kemudian aplikasi tersedia di `https://<username>.github.io/keuangan/`.
 
-### Install on Android
+### Install di Android
 
-1. Open the URL in **Chrome**.
-2. Tap menu **⋮ → Install app** (or **Add to Home screen**).
-3. Open it from the home screen icon. After the first load it works without internet.
+1. Buka alamat aplikasi di **Chrome**.
+2. Ketuk menu **⋮ → Instal aplikasi** (atau **Tambahkan ke Layar utama**).
+3. Buka dari ikon di layar utama. Setelah dimuat pertama kali, aplikasi bisa dipakai tanpa internet.
 
-### Important
+### Penting
 
-- **Do not rename the repository or change the URL.** The data is tied to the address. If you must change it, back up first and restore at the new address.
-- Clearing Chrome's site data or uninstalling Chrome deletes the data. **Back up regularly.**
-- Changing phones: back up on the old phone, then restore on the new one.
+- **Jangan ganti nama repository atau alamatnya.** Data terikat ke alamat situs. Jika terpaksa, buat cadangan dulu lalu pulihkan di alamat yang baru.
+- Menghapus data situs Chrome atau meng-uninstall Chrome akan menghapus data. **Rutinlah membuat cadangan** dan simpan salinannya di luar HP (misalnya Google Drive).
+- Ganti HP: buat cadangan di HP lama, lalu pulihkan di HP baru.
+- Data tidak tersinkron antar perangkat; setiap perangkat punya datanya sendiri.
 
-## Releasing an update
+## Merilis pembaruan
 
-After changing any file, bump `CACHE` in `sw.js` and `APP_VERSION` in `js/config.js`, then push.
-Installed apps show *"A new version is ready → Reload"*.
-If you add a new file, also add it to the `FILES` list in `sw.js`.
+Setelah mengubah file apa pun, naikkan `CACHE` di `sw.js` dan `APP_VERSION` di `js/config.js`, lalu push.
+Aplikasi yang sudah ter-install akan menampilkan *"Versi baru tersedia → Muat ulang"*.
+Jika menambah file baru, tambahkan juga ke daftar `FILES` di `sw.js`.
 
-Database schema changes go in `MIGRATIONS` in `js/db.js` as a **new entry**. Never edit an old one, so existing data and old backups upgrade automatically.
+Perubahan struktur database ditulis di `MIGRATIONS` pada `js/db.js` sebagai **entri baru**. Jangan pernah mengubah entri lama, agar data yang ada dan cadangan lama tetap bisa di-upgrade otomatis.
 
-## Structure
+## Struktur folder
 
 ```
-index.html              App shell
-manifest.webmanifest    PWA manifest
-sw.js                   Service worker (offline cache)
-css/app.css             Styles (light & dark)
-js/app.js               Router & startup
-js/db.js                SQLite + IndexedDB, schema, migrations, backup/restore
-js/repo.js              Data access & summaries
-js/ui.js                Formatting, sheets, dialogs, toasts
-js/plan.js              Budgets & recurring schedules
-js/goals.js             Savings goals
-js/lock.js              App lock: PIN hashing, PIN pad, lock screen, fingerprint
-js/reports.js           Report queries
-js/charts.js            SVG column/line charts with tooltips + table view
-js/views/*.js           Pages (home, transactions, accounts, categories, budgets, recurring, reports, goals, security, more) and the transaction form
+index.html              Kerangka aplikasi
+manifest.webmanifest    Manifest PWA
+sw.js                   Service worker (cache offline)
+css/app.css             Tampilan (terang & gelap)
+js/app.js               Router & proses awal
+js/config.js            Nomor versi aplikasi
+js/db.js                SQLite + IndexedDB, skema, migrasi, cadangan/pemulihan
+js/repo.js              Akses data & ringkasan
+js/ui.js                Format angka/tanggal, formulir, dialog, notifikasi
+js/plan.js              Anggaran & jadwal transaksi rutin
+js/goals.js             Target tabungan
+js/lock.js              Kunci aplikasi: hash PIN, papan PIN, layar kunci, sidik jari
+js/reports.js           Query laporan
+js/charts.js            Grafik kolom/garis SVG dengan tooltip + tampilan tabel
+js/views/*.js           Halaman (beranda, riwayat, akun, kategori, anggaran, transaksi rutin, laporan, target, keamanan, lainnya) dan formulir transaksi
 js/vendor/              sql.js 1.17.0 (MIT)
-tools/                  Local server and icon generator (not needed on the phone)
+tools/                  Server lokal dan pembuat ikon (tidak diperlukan di HP)
 ```
