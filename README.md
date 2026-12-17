@@ -127,7 +127,7 @@ Fungsi utama: mengelompokkan transaksi yang kategorinya berbeda-beda, misalnya s
 - Huruf besar/kecil dianggap sama ("liburan bali" = "Liburan Bali"); tanda # di depan diabaikan.
 - Tag tampil di bawah setiap transaksi pada daftar.
 - **Lainnya → Tag:** daftar semua tag dengan jumlah transaksinya. Ketuk tag untuk melihat laporannya, melihatnya di Riwayat, **mengganti nama**, atau **menghapus** (transaksinya tetap ada). Mengganti nama menjadi nama tag lain akan **menggabungkan** keduanya.
-- Laporan **Per tag** menampilkan total pengeluaran dan pemasukan, rentang tanggal, rincian per kategori, dan daftar transaksinya.
+- Laporan **Per tag** menampilkan total pengeluaran, pemasukan, dan **selisihnya** (pemasukan − pengeluaran), rincian per kategori, dan daftar transaksinya.
 
 ### Anggaran
 
@@ -167,7 +167,7 @@ Fungsi utama: memahami pola keuangan dari waktu ke waktu. Semua grafik punya too
 - **Pengeluaran per kategori:** porsi tiap kategori dan perubahannya dibanding rentang sebelumnya; ketuk kategori untuk melihat subkategori. Tersedia juga untuk pemasukan.
 - **Tren kategori:** satu kategori dari periode ke periode dengan garis rata-rata.
 - **Anggaran vs realisasi:** hasil setiap anggaran di periode mana pun.
-- **Per tag:** total pengeluaran/pemasukan untuk satu tag, rincian kategori, dan daftar transaksi; bisa untuk semua waktu atau rentang tertentu.
+- **Per tag:** total pengeluaran, pemasukan, dan selisih untuk satu tag, rincian kategori, dan daftar transaksi; bisa untuk semua waktu atau rentang tertentu.
 - **Mutasi rekening:** saldo awal, uang masuk, uang keluar, saldo akhir, dan saldo berjalan per transaksi untuk satu akun.
 - **Kekayaan bersih:** total saldo akhir periode, aset, dan hutang dari waktu ke waktu.
 - **Ekspor CSV:** transaksi untuk Excel / Google Sheets (termasuk kolom tag), pemisah koma atau titik koma. Pengeluaran bernilai negatif sehingga SUM langsung menghasilkan selisih.

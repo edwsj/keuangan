@@ -224,7 +224,7 @@ function tagsReport(query = {}) {
         <div class="stat"><div class="k">Pengeluaran</div><div class="v num expense">${money(r.expense)}</div></div>
         <div class="stat"><div class="k">Pemasukan</div><div class="v num income">${money(r.income)}</div></div>
         <div class="stat"><div class="k">Transaksi</div><div class="v num">${r.rows.length}</div></div>
-        <div class="stat"><div class="k">Rentang</div><div class="v small">${r.first ? (r.first === r.last ? esc(fmtDate(r.first)) : `${esc(fmtDate(r.first))} – ${esc(fmtDate(r.last))}`) : '—'}</div></div>
+        <div class="stat"><div class="k">Selisih</div><div class="v num ${r.income - r.expense < 0 ? 'expense' : r.income - r.expense > 0 ? 'income' : ''}">${r.income - r.expense > 0 ? '+' : ''}${money(r.income - r.expense)}</div></div>
       </div>
       ${r.byCategory.length ? `
         <div class="card">
